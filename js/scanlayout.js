@@ -188,19 +188,50 @@ export function scanPage(canvas, scale, dbg) {
         rs.forEach((r, k) => { const c = glyphs[k]; if ((r.d >= 0.55 || !/[\d]/.test(r.ch)) && c.w <= c.h * 0.55 && c.h >= hMax * 0.85) rs[k] = { ch: '1', d: 0.3 }; });
       }
       const ok = rs.every(r => r.d < 0.55);
-      if (ok) {
+      // Rakamı okunamayan anahtar hücresi ("3. A" → "#. A"): numara komşu hücrelerden çıkarılır
+      if (!dot && !ok && glyphs.length >= 2 && glyphs.length <= 3) {
+        const lastG = glyphs[glyphs.length - 1], rL = rs[rs.length - 1];
+        const mid = wd.g.find(c => small(c) && c.x0 > glyphs[glyphs.length - 2].x1 - 1 && c.x1 < lastG.x0 + 1 && (c.y0 + c.y1) / 2 >= wd.base - wd.capH * 0.4);
+        if (mid && rL.d < 0.4 && /^[A-E]$/.test(rL.ch)) str = '#. ' + rL.ch;
+      }
+      // Cevap anahtarı hücresi: "1. D" boşluğu dar olduğundan tek kelime olur (rakamlar + ortada nokta + tek harf)
+      if (!dot && ok && glyphs.length >= 2) {
+        const lastG = glyphs[glyphs.length - 1], rL = rs[rs.length - 1];
+        const mid = wd.g.find(c => small(c) && c.x0 > glyphs[glyphs.length - 2].x1 - 1 && c.x1 < lastG.x0 + 1 && (c.y0 + c.y1) / 2 >= wd.base - wd.capH * 0.4);
+        const digs = rs.slice(0, -1).map(r => r.ch).join('');
+        if (mid && /^\d{1,3}$/.test(digs) && /^[A-E]$/.test(rL.ch)) str = digs + '. ' + rL.ch;
+      }
+      if (ok && !str) {
         const t = rs.map(r => r.ch).join('');
         if (/^\d{1,3}$/.test(t) && dot) str = t + '.';
         else if (/^\d{1,3}\)$/.test(t)) str = t;
         else if (/^[A-E]\)$/.test(t)) str = t;
         else if (/^[A-E]$/.test(t) && dot) str = t + '.';
         else if (/^\d{1,4}$/.test(t)) str = t;
+        // Cevap anahtarı hücresindeki tek harf ("1. D" → "1." ve "D")
+        else if (/^[A-E]$/.test(t) && glyphs.length === 1 && rs[0].d < 0.4) str = t;
       }
     }
     if (!str) str = 'w'.repeat(Math.max(2, wd.main.length));
     const size = Math.max(4, wd.capH / scale / 0.72);
     const base = wd.base / scale;
     items.push({ str, x: wd.x0 / scale, r: (wd.x1 + 1) / scale, y: wd.y0 / scale, b: wd.y1 / scale + 0.5, size, base, rot: !!wd.vert, scan: true });
+  }
+  // Tek harf yalnızca cevap anahtarı tablosunda anlamlıdır ("7." | "D"): aynı satırda en az üç "numara + harf" çifti yoksa harf sayılmaz
+  const isNum = o => /^(\d{1,3}\.?|#\.)$/.test(o.str);
+  const pairOf = it => items.find(o => o !== it && isNum(o) && Math.abs(o.base - it.base) < 3 && o.r <= it.x + 1 && it.x - o.r < 12);
+  const letters = items.filter(it => /^[A-E]$/.test(it.str));
+  const drop = letters.filter(it => {
+    const row = items.filter(o => Math.abs(o.base - it.base) < 3 && (/^\d{1,3}\. [A-E]$|^#\. [A-E]$/.test(o.str) || (/^[A-E]$/.test(o.str) && pairOf(o))));
+    return !pairOf(it) || row.length < 2;
+  });
+  drop.forEach(it => { it.str = 'ww'; });
+  // "1. A…" ile başlayan soru satırı anahtar hücresi değildir: sağında hemen yazı varsa numara olarak bırak
+  for (const it of items) {
+    const m = it.str.match(/^(\d{1,3})\. [A-E]$/);
+    if (!m) continue;
+    const nx = items.filter(o => o !== it && Math.abs(o.base - it.base) < 3 && o.x > it.r - 1 && o.x - it.r < 14).sort((a, b) => a.x - b.x)[0];
+    if (nx && /^w+$/.test(nx.str) && nx.str.length >= 3) it.str = m[1] + '.';
   }
   return { items, imgs };
 }

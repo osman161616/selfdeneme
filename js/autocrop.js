@@ -698,7 +698,7 @@ function detectCore(pages, opts = {}) {
   // 8) Cevap anahtarı (soru bulunmayan sayfalarda "1. A" çiftleri) — yalnızca soru testleri için
   const qTests = tests.filter(t => t.tur === 'soru');
   const qPages = new Set(qTests.flatMap(t => t.questions.map(q => q.page)));
-  const key = findAnswerKey(pages, qPages, qTests.map(t => t.questions.length ? t.questions[t.questions.length - 1].n : 0));
+  const key = findAnswerKey(pages, qPages, qTests.map(t => t.questions.length ? t.questions[t.questions.length - 1].n : 0), qTests.map(t => t.questions.length ? Math.min(...t.questions.map(q => q.page)) : null));
   if (key) qTests.forEach((t, i) => {
     const col = key.cols[i] || '';
     // Harfleri soru numarasına göre yerleştir (arada bulunamayan soru varsa kayma olmasın)
@@ -706,6 +706,10 @@ function detectCore(pages, opts = {}) {
     t.anahtarKaynak = 'anahtar';
   });
   fillFromSolutions(tests);
+  if (key) {
+    const withKey = qTests.filter(t => t.anahtar && /[A-E]/.test(t.anahtar)).length, gaps = qTests.reduce((n, t) => n + ((t.anahtar || '').match(/-/g) || []).length, 0);
+    if (withKey < qTests.length || gaps) warnings.push(`Cevap anahtarı ${qTests.length} testin ${withKey} tanesinde okundu${gaps ? `; ${gaps} harf okunamadı ("-")` : ''}. Eksikleri kontrol edip tamamlayın.`);
+  }
 
   // Soru testi olmayan bölümleri (içindekiler, açıklama sayfası, cevap anahtarı) listeden çıkar
   const keyPages = new Set(key ? key.pages : []);
@@ -752,7 +756,7 @@ export function fillFromSolutions(tests) {
   });
 }
 
-function findAnswerKey(pages, qPages, counts) {
+function findAnswerKey(pages, qPages, counts, firstPages = []) {
   const want = counts.filter(Boolean);
   const perPage = [];
   for (let pi = 0; pi < pages.length; pi++) {
@@ -767,32 +771,104 @@ function findAnswerKey(pages, qPages, counts) {
     if (want.length && lens.length === want.length && lens.every((l, i) => l === want[i])) return { page: pi, pages: [pi], cols };
     if (want.length === 1 && lens.reduce((s, l) => s + l, 0) === want[0]) return { page: pi, pages: [pi], cols: [cols.join('')] };
   }
+  // Anahtar tablolarının üstünde "Sayfa: N" varsa: kitap sayfa numarası ile PDF sayfası arasındaki farkı bul;
+  // numarası tutan anahtarlar o sayfada başlayan teste sabitlenir, kalanlar aradaki boşluklarda sırayla hizalanır
+  const anch = new Map(); // anahtar sırası → test
+  if (want.length > 1 && perPage.length && firstPages.length) {
+    const allK = perPage.flatMap(p => p.cols.map(c => ({ c: String(c), ref: c.ref })));
+    const withRef = allK.filter(x => x.ref != null);
+    if (withRef.length >= 3) {
+      const votes = new Map(), starts = new Map();
+      firstPages.forEach((fp, i) => { if (fp != null) starts.set(fp + 1, i); });
+      for (let d = -40; d <= 40; d++) {
+        let v = 0;
+        for (const x of withRef) { const i = starts.get(x.ref - d); if (i != null) { const dl = Math.abs(counts[i] - x.c.length); v += dl === 0 ? 1 : dl === 1 ? 0.2 : 0; } }
+        if (v) votes.set(d, v);
+      }
+      const vs = [...votes.entries()].sort((a, b) => b[1] - a[1]); const [off, vc] = vs[0] || [0, 0]; const v2 = (vs[1] || [0, 0])[1];
+      if (vc >= 3 && vc >= v2 * 1.25) {
+        let lastT = -1;
+        allK.forEach((x, j) => {
+          if (x.ref == null) return;
+          const i = starts.get(x.ref - off);
+          if (i != null && i > lastT && Math.abs(counts[i] - x.c.length) <= 2) { anch.set(j, i); lastT = i; }
+        });
+      }
+    }
+  }
   // Birden çok sayfaya dağılmış anahtar (ör. her deneme için ayrı anahtar sayfası): sırayla birleştir
-  if (want.length > 1 && perPage.length > 1) {
-    const all = perPage.flatMap(p => p.cols.map(c => ({ c, pi: p.pi })));
+  if (want.length > 1 && perPage.length > 1 && !anch.size) {
+    const all = perPage.flatMap(p => p.cols.map(c => ({ c: String(c), pi: p.pi })));
     if (all.length === want.length) {
       const hit = all.filter((x, i) => x.c.length === want[i] || x.c.length === counts[i]).length;
       if (hit >= Math.ceil(want.length * 0.7)) return { page: all[0].pi, pages: [...new Set(all.map(x => x.pi))], cols: all.map(x => x.c) };
     }
   }
+  // Test sayısı tutmuyorsa (okunamayan ya da soru sayfası bulunamayan test): anahtar dizileri testlere uzunluklarına göre hizalanır
+  if (want.length > 1 && perPage.length) {
+    const all = perPage.flatMap(p => p.cols.map(c => ({ c: String(c), pi: p.pi })));
+    const A = counts, B = all.map(x => x.c.length), n = A.length, m = B.length;
+    const anchT = new Set(anch.values());
+    const sc = (i, j) => anch.has(j) ? (anch.get(j) === i ? 5 : -99) : anchT.has(i) ? -99 : !A[i] ? -1 : A[i] === B[j] ? 1 : Math.abs(A[i] - B[j]) <= 1 ? 0.6 : -1;
+    const D = Array.from({ length: n + 1 }, () => new Float64Array(m + 1)), how = Array.from({ length: n + 1 }, () => new Int8Array(m + 1));
+    for (let i = 1; i <= n; i++) for (let j = 1; j <= m; j++) {
+      let v = D[i - 1][j], h = 1;
+      if (D[i][j - 1] > v) { v = D[i][j - 1]; h = 2; }
+      const d = D[i - 1][j - 1] + sc(i - 1, j - 1); if (d > v) { v = d; h = 3; }
+      D[i][j] = v; how[i][j] = h;
+    }
+    const cols = new Array(n).fill(''); let i = n, j = m, hit = 0;
+    while (i > 0 && j > 0) { const h = how[i][j]; if (h === 3) { if (sc(i - 1, j - 1) > 0) { cols[i - 1] = all[j - 1].c; hit++; } i--; j--; } else if (h === 1) i--; else j--; }
+    if (hit >= Math.max(2, Math.ceil(want.length * 0.6))) return { page: all[0].pi, pages: [...new Set(all.map(x => x.pi))], cols, partial: hit < want.length };
+  }
   return null;
 }
 
-function keyColsOf(page) {
+export function keyColsOf(page) {
   {
     const its = page.items.filter(i => !i.rot);
     const pairs = [];
     for (const it of its) {
+      const u = it.str.match(/^#\. ([A-E])$/);
+      if (u) { pairs.push({ n: null, L: u[1], x: it.r, y: it.base }); continue; }
       let m = it.str.match(/^(\d{1,3})[.)\-]?\s*([A-E])$/);
-      if (m) { pairs.push({ n: +m[1], L: m[2], x: it.r, y: it.base }); continue; }
+      if (m) { if (+m[1] >= 1) pairs.push({ n: +m[1], L: m[2], x: it.r, y: it.base }); continue; }
       m = it.str.match(/^(\d{1,3})[.)\-]?$/);
       if (!m) continue;
       const L = its.filter(o => o !== it && Math.abs(o.base - it.base) < 2.5 && o.x >= it.r - 1 && o.x - it.r < 45 && /^[A-E]$/.test(o.str)).sort((a, b) => a.x - b.x)[0];
-      if (L) pairs.push({ n: +m[1], L: L.str, x: L.x, y: it.base });
+      if (L && +m[1] >= 1) pairs.push({ n: +m[1], L: L.str, x: L.x, y: it.base });
     }
-    if (pairs.length < 5) return null;
+    if (pairs.filter(p => p.n != null).length < 5) return null;
+    // Satır düzeni (tablo: "1. D | 2. B | … " yan yana, sonra alt satır): okuma sırasıyla, numara 1'e dönünce yeni test.
+    // Okunamayan tek hücre "-" ile doldurulur.
+    // (Sayfa iki sütunluysa önce sol, sonra sağ sütun)
+    const mid = page.w / 2, halves = [pairs.filter(p => p.x < mid), pairs.filter(p => p.x >= mid)];
+    const twoHalves = halves.every(h => h.length >= 5) && !pairs.some(p => Math.abs(p.x - mid) < page.w * 0.012);
+    const rowSeqs = (twoHalves ? halves : [pairs]).flatMap(part => {
+      const rows = [];
+      for (const p of [...part].sort((a, b) => a.y - b.y)) { let r = rows.find(r => Math.abs(r.y - p.y) < 3); if (!r) { r = { y: p.y, ps: [] }; rows.push(r); } r.ps.push(p); }
+      const seq = rows.flatMap(r => r.ps.sort((a, b) => a.x - b.x));
+      const out = []; let cur = null, last = 0, top = null;
+      // Testin anahtar tablosunun hemen üstündeki "Sayfa: 21" numarası: anahtarı doğru teste bağlamak için
+      const refOf = (p0) => {
+        if (!p0) return null;
+        const xs = part.map(q => q.x), x0 = Math.min(...xs) - 60, x1 = Math.max(...xs) + 40;
+        const c = its.filter(o => /^\d{1,3}$/.test(o.str) && o.base < p0.y - 3 && p0.y - o.base < 40 && o.x > x0 && o.r < x1 + 20).sort((a, b) => b.base - a.base || b.x - a.x)[0];
+        return c ? +c.str : null;
+      };
+      const push = () => { if (cur && cur.length >= 3 && cur.replace(/-/g, '').length >= cur.length * 0.5) { const sq = new String(cur); sq.ref = refOf(top); out.push(sq); } };
+      for (const p0 of seq) {
+        const p = p0.n == null ? (cur != null ? { ...p0, n: last + 1 } : null) : p0;
+        if (!p) continue;
+        if (p.n === 1 || (cur && p.n <= last) || !cur) { push(); cur = p.n >= 1 && p.n <= 2 ? '-'.repeat(p.n - 1) : null; last = p.n - 1; top = p; if (cur === null) continue; }
+        if (p.n - last > 5) { push(); cur = null; continue; }
+        cur += '-'.repeat(p.n - last - 1) + p.L; last = p.n;
+      }
+      push();
+      return out;
+    });
     const kc = [];
-    for (const p of pairs) { let k = kc.find(c => Math.abs(c.x - p.x) < 8); if (!k) { k = { x: p.x, ps: [] }; kc.push(k); } k.ps.push(p); }
+    for (const p of pairs.filter(p => p.n != null)) { let k = kc.find(c => Math.abs(c.x - p.x) < 8); if (!k) { k = { x: p.x, ps: [] }; kc.push(k); } k.ps.push(p); }
     kc.sort((a, b) => a.x - b.x);
     const cols = [];
     for (const k of kc) {
@@ -806,7 +882,9 @@ function keyColsOf(page) {
       }
       if (curS) cols.push(curS);
     }
-    return cols;
+    const n1 = cols.reduce((t, c) => t + c.length, 0), n2 = rowSeqs.reduce((t, c) => t + c.replace(/-/g, '').length, 0);
+    if (n2 > n1 && rowSeqs.length < 2 && !(rowSeqs[0] && rowSeqs[0].length >= 8)) return null;
+    return n2 > n1 ? rowSeqs.map(c => { const v = String(c); return c.ref != null ? Object.assign(new String(v), { ref: c.ref }) : v; }) : cols;
   }
 }
 
