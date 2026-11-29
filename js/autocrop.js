@@ -12,8 +12,6 @@
 
 const NUM_ONLY = /^(\d{1,3})[.)]$/;
 const NUM_LEAD = /^(\d{1,3})[.)]\s+\S/;
-const BARE_ONLY = /^(\d{1,3})$/;
-const BARE_LEAD = /^(\d{1,3})\s+(?=[A-ZÇĞİÖŞÜ])\S/;
 // Ortak köklü sorular: "6. ve 7. soruları …", "6 - 9. soruları …", "Aşağıdaki bilgilere göre 3 ve 4. soruları cevaplayınız."
 const INTRO_LEAD = /^\d{1,3}\s*\.?\s*(?:ve|ile|,|-|–|—)\s*\d{1,3}\s*\.?\s*sorular/i;
 const INTRO_EN = /questions?\s*\(?\s*\d{1,3}\s*(?:-|–|—|and|&)\s*\d{1,3}\s*\)?\s*(?:according|based|using|on)/i;
@@ -91,60 +89,7 @@ function median(a) { if (!a.length) return 0; const s = [...a].sort((x, y) => x 
  * pages: [{ w, h, items: normalizeItems(...) }]  (index 0 = 1. sayfa)
  * opts: { from, to } (1 tabanlı sayfa aralığı, isteğe bağlı)
  */
-/**
- * Yatay çift sayfalar (taranmış kitapta yan yana iki kitap sayfası) önce ortadan ikiye bölünür, her yarı ayrı sayfa
- * gibi işlenir; sonuçlar asıl sayfa koordinatlarına geri çevrilir.
- */
 export function detectQuestions(pages, opts = {}) {
-  const spread = p => {
-    if (!(p.w > p.h * 1.15) || p.items.length < 20) return null;
-    // Ortada (0.42–0.58) bir dikey boşluk: içinden geçen satır yok
-    let best = null;
-    for (let f = 0.42; f <= 0.58; f += 0.005) {
-      const mx = p.w * f;
-      const cross = p.items.filter(i => !i.rot && i.x < mx - 1 && i.r > mx + 1).length;
-      if (cross <= p.items.length * 0.01 && (!best || Math.abs(f - 0.5) < Math.abs(best.f - 0.5))) best = { f, mx };
-    }
-    if (!best) return null;
-    const L = p.items.filter(i => i.r <= best.mx + 1).length, R = p.items.filter(i => i.x >= best.mx - 1).length;
-    return L > 15 && R > 15 ? best.mx : null;
-  };
-  const mids = pages.map(spread);
-  if (mids.filter(m => m !== null).length < Math.max(1, pages.filter(p => p.items.length >= 20).length * 0.5)) return detectCore(pages, opts);
-  const vp = [], src = [];
-  const shift = (o, dx) => ({ ...o, x: o.x - dx, r: o.r - dx });
-  pages.forEach((p, pi) => {
-    const m = mids[pi];
-    if (m === null) { vp.push(p); src.push({ pi, dx: 0 }); return; }
-    const part = (inL, dx, w) => ({ ...p, w, items: p.items.filter(inL).map(i => shift(i, dx)), imgs: (p.imgs || []).filter(inL).map(im => shift(im, dx)) });
-    vp.push(part(i => (i.x + i.r) / 2 < m, 0, m)); src.push({ pi, dx: 0 });
-    vp.push(part(i => (i.x + i.r) / 2 >= m, m, p.w - m)); src.push({ pi, dx: m });
-  });
-  const from = opts.from ? src.findIndex(s => s.pi >= opts.from - 1) + 1 : undefined;
-  const toI = opts.to ? src.map(s => s.pi).lastIndexOf(opts.to - 1) + 1 : undefined;
-  const res = detectCore(vp, { ...opts, from, to: toI || undefined });
-  const done = new Set();
-  const mv = (o, dx) => { if (!o || done.has(o) || !dx) return; done.add(o); if ('x' in o) o.x += dx; if ('r' in o) o.r += dx; };
-  const mapRegion = rg => {
-    if (!rg || done.has(rg)) return; done.add(rg);
-    const s = src[rg.page];
-    rg.page = s.pi;
-    if (rg.rect) { rg.rect = { ...rg.rect, x: rg.rect.x + s.dx }; }
-    if (rg.text) mv(rg.text, s.dx);
-    (rg.imgs || []).forEach(o => mv(o, s.dx));
-    (rg.noise || []).forEach(o => mv(o, s.dx));
-    (rg.erase || []).forEach(o => mv(o, s.dx));
-  };
-  (res.questions || []).forEach(q => { (q.cont || []).forEach(mapRegion); mapRegion(q); });
-  (res.stems || []).forEach(mapRegion);
-  (res.tests || []).forEach(t => (t.questions || []).forEach(q => { if (!done.has(q)) { (q.cont || []).forEach(mapRegion); mapRegion(q); } }));
-  if (res.anahtarSayfa) res.anahtarSayfa = src[res.anahtarSayfa - 1].pi + 1;
-  if (res.anahtarSayfalar) res.anahtarSayfalar = [...new Set(res.anahtarSayfalar.map(n => src[n - 1].pi + 1))];
-  res.spread = true;
-  return res;
-}
-
-function detectCore(pages, opts = {}) {
   const from = Math.max(1, opts.from || 1), to = Math.min(pages.length, opts.to || pages.length);
   const warnings = [];
   const textPages = pages.filter(p => p.items.length > 5).length;
@@ -159,23 +104,18 @@ function detectCore(pages, opts = {}) {
   const imgKey = im => [im.x, im.y, im.r, im.b].map(v => Math.round(v / 6)).join(',');
   const imgRep = new Map();
   pages.forEach(p => { const seen = new Set(); (p.imgs || []).forEach(im => { const k = imgKey(im); if (!seen.has(k)) { seen.add(k); imgRep.set(k, (imgRep.get(k) || 0) + 1); } }); });
-  pages.forEach(p => { if (p.imgs) { p.furn = p.imgs.filter(im => (imgRep.get(imgKey(im)) || 0) >= 3); p.imgs = p.imgs.filter(im => (imgRep.get(imgKey(im)) || 0) < 3); } });
+  pages.forEach(p => { if (p.imgs) p.imgs = p.imgs.filter(im => (imgRep.get(imgKey(im)) || 0) < 3); });
 
-  const findChain = bare => {
   // 1) Aday numaralar
   const cands = [];
   for (let pi = from - 1; pi < to; pi++) {
     const p = pages[pi];
     for (const it of p.items) {
       if (it.rot) continue;
-      let m = it.str.match(bare ? BARE_ONLY : NUM_ONLY), numW;
+      let m = it.str.match(NUM_ONLY), numW;
       if (m) numW = it.r - it.x;
-      else if ((m = it.str.match(bare ? BARE_LEAD : NUM_LEAD))) numW = (it.r - it.x) * (m[1].length + (bare ? 0.6 : 1.6)) / it.str.length;
+      else if ((m = it.str.match(NUM_LEAD))) numW = (it.r - it.x) * (m[1].length + 1.6) / it.str.length;
       else continue;
-      // Sayfanın en kenarındaki ya da yazıdan çok küçük "numaralar" (taramada kenar lekeleri) aday değildir
-      if (it.x < p.w * 0.006 || it.r > p.w * 0.994 || (it.scan && it.size < body * 0.6)) continue;
-      // Noktasız numaralarda sayfa numarası, kenar sekmesi ve üst/alt bilgi bantları aday değildir
-      if (bare && (it.y < p.h * 0.06 || it.b > p.h * 0.93 || it.x > p.w * 0.93 || it.r < p.w * 0.07)) continue;
       const n = +m[1];
       if (n < 1 || n > 200) continue;
       // Satırın başında mı? (hemen solunda aynı satırda yazı olmamalı)
@@ -211,7 +151,7 @@ function detectCore(pages, opts = {}) {
     }
     if (drop.size) for (let i = cands.length - 1; i >= 0; i--) if (drop.has(cands[i])) cands.splice(i, 1);
   }
-  if (!cands.length) return null;
+  if (!cands.length) return { tests: [], questions: [], warnings: ['Soru numarası bulunamadı.'], noText: false };
 
   // 2) Numara imzası. Her sayfada aynı yerde tekrar eden "numaralar" (ör. sayfa başlığındaki "8. Sınıf") soru değildir.
   const repC = new Map();
@@ -219,15 +159,8 @@ function detectCore(pages, opts = {}) {
   cands.forEach(c => { const k = rk(c); if (!repC.has(k)) repC.set(k, new Set()); repC.get(k).add(c.page); });
   // (Yalnızca numaradan sonra yazı da içeren öğeler: tek başına "1." her testin ilk sorusunda aynı yerde durabilir.)
   const repLim = Math.max(3, Math.ceil(textPages * 0.4));
-  // Sayfanın alt bandında birçok sayfada aynı yerde duran aynı numara ("8. Sınıf …" alt bilgisi) soru değildir
-  const footNum = c => c.y > pages[c.page].h * 0.85 && new Set(cands.filter(o => o.n === c.n && Math.abs(o.x - c.x) < 4 && Math.abs(o.y - c.y) < 4).map(o => o.page)).size >= Math.max(3, Math.ceil(textPages * 0.2));
-  // Sayfa numaraları: aynı hizada, sayfadan sayfaya birer artan numaralar (numara − sayfa sırası sabit)
-  const pnKey = c => (c.n - c.page) + '@' + Math.round(c.x / 30);
-  const pnCount = new Map();
-  cands.forEach(c => { const k = pnKey(c); if (!pnCount.has(k)) pnCount.set(k, new Set()); pnCount.get(k).add(c.page); });
-  const pageNum = c => (pnCount.get(pnKey(c)) || new Set()).size >= Math.max(6, Math.ceil(textPages * 0.15)) && (c.y < pages[c.page].h * 0.12 || c.y > pages[c.page].h * 0.85);
-  const cand2 = cands.filter(c => !((bare ? BARE_LEAD : NUM_LEAD).test(c.it.str) && repC.get(rk(c)).size >= repLim) && !footNum(c) && !pageNum(c) && !/^\d+\s*[.)]\s*s[ıi]n[ıi]f/i.test(c.it.str));
-  if (!cand2.length) return null;
+  const cand2 = cands.filter(c => !(NUM_LEAD.test(c.it.str) && repC.get(rk(c)).size >= repLim) && !/^\d+\s*[.)]\s*s[ıi]n[ıi]f/i.test(c.it.str));
+  if (!cand2.length) return { tests: [], questions: [], warnings: ['Soru numarası bulunamadı.'], noText: false };
   // Aynı hizada en çok sayfada görülen numaralar soru numaralarının yazı boyutunu ve biçimini ("1." mi "1)" mi) verir
   const clusters = [];
   for (const c of cand2) {
@@ -299,14 +232,11 @@ function detectCore(pages, opts = {}) {
       // Yeni test başlangıcı: 2-3 sorudan sonra yeni test başlaması ya da hizasız bir "1." olağan dışıdır (tablo/liste etiketi)
       else if (bi.n === 1 && a.n >= 2) g = w - (a.n <= 3 ? 1.5 : 0) - (bi.strongA ? 0 : 0.5);
       else if ((bi.n === a.n + 2 || bi.n === a.n + 3) && bi.aligned) g = 0.1;
-      // İlk sorusu eksik test (sayfası çıkarılmış örnek bölüm): 2'den başlayan hizalı numara, cezalı
-      else if (bi.n === 2 && a.n >= 3 && bi.strongA) g = w - 1.2;
       else continue;
       if (best[j] + g > best[i]) { best[i] = best[j] + g; prev[i] = j; }
     }
     if (!bi.aligned && prev[i] < 0) best[i] = 0.25;
   }
-  if (opts.debug) opts.debug[bare ? 'B' : 'A'] = { cands, seq, strong, clusters, anchorSize, anchorPunct, best };
   let end = 0; for (let i = 1; i < N; i++) if (best[i] > best[end]) end = i;
   let chain = []; for (let i = end; i >= 0; i = prev[i]) { chain.unshift(seq[i]); if (prev[i] < 0) break; }
   // Hizasız numaralardan oluşan 1-3 soruluk "testler" genelde şekil/tablo etiketidir ("1. Düzlem", "2. Düzlem")
@@ -316,15 +246,6 @@ function detectCore(pages, opts = {}) {
     if (cur2.length) segs.push(cur2);
     if (segs.length > 1 && segs.some(sg => sg.some(c => c.strongA))) chain = segs.filter(sg => !(sg.length <= 3 && sg.some(c => !c.strongA)) && sg.some(c => c.strongA)).flat();
   }
-
-    return { chain, score: best.length ? Math.max(...best) : 0 };
-  };
-  // Numara biçimi: "1." / "1)" ya da noktasız "1" (daire/kutu içindeki ya da yalın rakamlar). İkisi de denenir, daha tutarlı zincir seçilir.
-  const chA = findChain(false), chB = findChain(true);
-  const pick = !chB || (chA && chA.score >= chB.score * 0.8) ? chA : chB;
-  if (!pick || !pick.chain.length) return { tests: [], questions: [], warnings: ['Soru numarası bulunamadı.'], noText: false };
-  let chain = pick.chain;
-  if (opts.debug) Object.assign(opts.debug, opts.debug[pick === chA ? 'A' : 'B'], { scores: [chA && chA.score, chB && chB.score] });
 
   // 4) Testlere böl
   const tests = [];
@@ -345,23 +266,18 @@ function detectCore(pages, opts = {}) {
   // Alt bilgi: sayfanın alt kısmında her sayfada tekrar eden yazılar (yayınevi adı, "Diğer sayfaya geçiniz") ve sayfa numarası.
   // Sorunun kendisi sayfanın en altına kadar inebilir; o yüzden yalnızca bunlar alt sınır sayılır.
   const footRep = new Map();
-  pages.forEach((p, pi) => p.items.forEach(i => { if (!i.rot && !(i.scan && /^w{1,3}$/.test(i.str)) && i.y > p.h * 0.85 && i.str.length >= 3 && !/^[A-E]\s*[).]/.test(i.str)) { const k = i.str; if (!footRep.has(k)) footRep.set(k, []); footRep.get(k).push([pi, i.y, i.x]); } }));
+  pages.forEach((p, pi) => p.items.forEach(i => { if (!i.rot && !(i.scan && /^w+$/.test(i.str)) && i.y > p.h * 0.85 && i.str.length >= 3 && !/^[A-E]\s*[).]/.test(i.str)) { const k = i.str; if (!footRep.has(k)) footRep.set(k, []); footRep.get(k).push([pi, i.y, i.x]); } }));
   const aloneOnLine = (p, i) => !p.items.some(o => o !== i && !o.rot && Math.abs(o.base - i.base) < 2 && Math.abs((o.x + o.r) / 2 - (i.x + i.r) / 2) < p.w * 0.3);
   // Şık satırındaki yazılar ("E) I, II ve III") sayfadan sayfaya aynı yerde tekrar edebilir; bunlar alt bilgi değildir
   const onOptLine = (p, i) => p.items.some(o => !o.rot && Math.abs(o.base - i.base) < 2 && /^[A-E]\s*[).]/.test(o.str));
-  const anchorIts = new Set(chain.map(c => c.it));
-  const isFooter = (p, i) => !i.rot && !anchorIts.has(i) && i.y > p.h * 0.85 && ((/^\d{1,4}$/.test(i.str) && i.size >= body * 0.8 && i.y > p.h * 0.88 && aloneOnLine(p, i) && !p.items.some(o => o !== i && !o.rot && o.y > i.b + 2 && Math.abs((o.x + o.r) / 2 - (i.x + i.r) / 2) < p.w * 0.45)) || (i.scan && /^[w\d]{1,4}$/.test(i.str) && i.y > p.h * 0.94 && aloneOnLine(p, i) && !p.items.some(o => o !== i && !o.rot && o.y > i.b + 2) && !p.items.some(o => o !== i && !o.rot && o.b > i.y - 12 && o.y < i.y - 1)) || /^Diğer sayfaya|^DİĞER SAYFAYA/i.test(i.str) || (!onOptLine(p, i) && new Set((footRep.get(i.str) || []).filter(([, y, x]) => Math.abs(y - i.y) < 8 && Math.abs(x - i.x) < 12).map(([pg]) => pg)).size >= (i.scan && /^w+$/.test(i.str) ? (i.y > p.h * 0.9 ? Math.max(3, textPages * 0.25) : Infinity) : 3)));
-  // (Her sayfada aynı yerde duran alt bant resimleri — yayınevi logosu — da alt bilgidir)
-  // Alt bilgi sınırının üstünde başlayıp altına sarkan içerik satırı (sınırla aynı hizadaki şık satırı) kesilmez
-  const footerOf = p => { const f0 = footerOf0(p); const st = p.items.filter(i => !i.rot && i.y < f0 - 0.5 && i.b > f0 + 0.5 && i.size <= body * 1.4 && !isFooter(p, i)); return st.length ? Math.min(p.h - 2, Math.max(...st.map(i => Math.max(i.b, i.base || 0))) + 2) : f0; };
-  const footerOf0 = p => Math.min(p.h - 8, ...p.items.filter(i => isFooter(p, i)).map(i => i.y), ...(p.furn || []).filter(im => im.y > p.h * 0.85 && im.w < p.w * 0.7 && !p.items.some(o => !o.rot && o.b > im.y + 1 && !isFooter(p, o))).map(im => im.y - 1));
+  const isFooter = (p, i) => !i.rot && i.y > p.h * 0.85 && ((/^\d{1,4}$/.test(i.str) && i.size >= body * 0.8 && i.y > p.h * 0.88 && aloneOnLine(p, i) && !p.items.some(o => o !== i && !o.rot && o.y > i.b + 2 && Math.abs((o.x + o.r) / 2 - (i.x + i.r) / 2) < p.w * 0.45)) || (i.scan && /^[w\d]{1,4}$/.test(i.str) && i.y > p.h * 0.94 && aloneOnLine(p, i) && !p.items.some(o => o !== i && !o.rot && o.y > i.b + 2) && !p.items.some(o => o !== i && !o.rot && o.b > i.y - 12 && o.y < i.y - 1)) || /^Diğer sayfaya|^DİĞER SAYFAYA/i.test(i.str) || (!onOptLine(p, i) && new Set((footRep.get(i.str) || []).filter(([, y, x]) => Math.abs(y - i.y) < 8 && Math.abs(x - i.x) < 12).map(([pg]) => pg)).size >= 3));
+  const footerOf = p => Math.min(p.h - 8, ...p.items.filter(i => isFooter(p, i)).map(i => i.y));
   const footYs = [];
   for (const pi of new Set(chain.map(c => c.page))) { const p = pages[pi]; const f = footerOf(p); if (f < p.h - 8) footYs.push(f / p.h); }
   // Alt dörttebirlik: tek/çift sayfalarda alt bilgi farklıysa ("Diğer sayfaya geçiniz" yalnız tek sayfalarda) yüksekte olanı esas al
   const globalFooter = footYs.length >= 3 ? [...footYs].sort((a, b) => a - b)[Math.floor(footYs.length * 0.25)] * pages[from - 1].h : Infinity;
 
   const pageInfo = new Map();
-  if (opts.debug) Object.assign(opts.debug, { infoFor: pi => infoFor(pi), globalFooter: () => globalFooter, isFooter: (p, i) => isFooter(p, i) });
   const infoFor = pi => {
     if (pageInfo.has(pi)) return pageInfo.get(pi);
     const p = pages[pi];
@@ -485,21 +401,6 @@ function detectCore(pages, opts = {}) {
       // (Yalnızca numaranın satırındaki ve altındaki öğeler: üstteki satırın kuyruklu harfleri sınırı geçse de alınmaz)
       const crossTop = p.items.filter(it => !it.rot && it !== c.it && it.x < x1 && it.r > x0 && it.y < y0 && it.b > y0 + 1 && y0 - it.y < 14 && (it.base >= c.it.base - Math.max(7.5, c.it.size * 0.9) || (it.size < c.it.size * 0.85 && it.base >= c.it.base - 14)));
       if (crossTop.length) y0 = Math.min(...crossTop.map(i => i.y)) - 1;
-      // Numaranın biraz üstünden başlayan şekil (numara şeklin sol üst köşesinde) ya da sütunun ilk sorusunda numaranın
-      // hemen üstündeki kısa satır (grafik açıklaması gibi): soruya aittir
-      {
-        const firstInCol = !inf.anchors.some(a => a !== c && a.y < c.y - 2 && (full || a.full || a.col === c.col));
-        const upImg = (p.imgs || []).filter(im => im.r > x0 && im.x < x1 && im.y < y0 && im.b > y0 + 4 && y0 - im.y < 20);
-        if (upImg.length) y0 = Math.min(y0, ...upImg.map(im => im.y)) - 1;
-        if (firstInCol) {
-          for (let k = 0; k < 3; k++) {
-            const lead = p.items.filter(it => !it.rot && it.scan && it.x < x1 && it.r > x0 && it.y < y0 && it.b > y0 - 5 && c.y - it.y < 22 && !isFooter(p, it));
-            const leadImg = (p.imgs || []).filter(im => im.r > x0 && im.x < x1 && im.y < y0 && im.b > y0 - 5 && c.y - im.y < 22);
-            if (!lead.length && !leadImg.length) break;
-            y0 = Math.min(...lead.map(i => i.y), ...leadImg.map(i => i.y)) - 1;
-          }
-        }
-      }
       const crossAll = p.items.filter(it => !it.rot && it.x < x1 && it.r > x0 && it.y < y1 - 1 && it.b > y1 && it.b - y1 < 12);
       const ownBot = crossAll.filter(it => it.base < yLim - 1);       // bu sorunun son satırı (kesir paydası vb.)
       const nextTop = crossAll.filter(it => it.base >= yLim - 1);     // sonraki sorunun ilk satırının yüksek karakterleri
@@ -568,7 +469,7 @@ function detectCore(pages, opts = {}) {
     const colAnch = sInf.anchors.filter(a => (scol === 1 ? a.col === 1 : (a.col === 0 || a.full))).sort((a, b) => a.y - b.y);
     if (!colAnch.length || colAnch[0].n !== nx.n || Math.abs(colAnch[0].y - (nx.rect.y + 3)) > 3) return;
     let yTop = typTop - 8;
-    const yEnd = Math.min(colAnch[0].y - 2, nx.rect.y - 1);
+    const yEnd = colAnch[0].y - 2;
     // Devam alanı başka bir sorunun alanıyla çakışmamalı (ör. üstte sayfa genişliğinde bir soru varsa onun altından başlar)
     const sx0 = scol === 1 ? sInf.R - 4 : sInf.L - 14, sx1 = scol === 1 ? sInf.pageRight + 2 : (sInf.twoCol ? sInf.leftRight : sInf.pageRight + 2);
     for (const o of questions) if (o !== q && o !== nx && o.page === spi && o.rect.y < yEnd && o.rect.x < sx1 && o.rect.x + o.rect.w > sx0) yTop = Math.max(yTop, o.rect.y + o.rect.h);
@@ -716,7 +617,7 @@ function detectCore(pages, opts = {}) {
   }
   outTests.forEach((t, i) => { if (t.tur === 'soru' && t.eksik) warnings.push(`${t.baslik ? t.baslik : (i + 1) + '. test'}: ${t.eksik.join(', ')}. soru bulunamadı.`); });
 
-  return { score: pick.score, tests: outTests, questions: outQ, stems, warnings, anahtarSayfa: key ? key.page + 1 : 0, anahtarSayfalar: key ? key.pages.map(p => p + 1) : [], body };
+  return { tests: outTests, questions: outQ, stems, warnings, anahtarSayfa: key ? key.page + 1 : 0, anahtarSayfalar: key ? key.pages.map(p => p + 1) : [], body };
 }
 
 /** Her çözüm bölümünü, aynı sayıda sorusu olan (tercihen önceki) soru testine bağla */

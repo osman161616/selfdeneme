@@ -66,8 +66,6 @@ function leftStraight(get, x0, y0, w, h) {
 }
 
 let TEMPLATES = null;
-/** Test araçları için: örnekleri dışarı ver / dışarıdan yükle */
-export function _templates(t) { if (t) TEMPLATES = t; return buildTemplates(); }
 function buildTemplates() {
   if (TEMPLATES) return TEMPLATES;
   const fonts = ['Arial', 'Helvetica', 'Verdana', 'Tahoma', 'Segoe UI', 'Roboto', 'Calibri', 'Times New Roman', 'Georgia', 'Cambria',

@@ -266,33 +266,23 @@ async function runAuto(host, src) {
       const items = normalizeItems(tc.items.map(it => ({ ...it, transform: [it.transform[0], it.transform[1], it.transform[2], it.transform[3], it.transform[4] - x0, it.transform[5] - y0] })), w, h);
       const imgs = await pageImages(page, (await loadPdfJs()).OPS);
       pages.push({ w, h, items, imgs });
-      page.cleanup();
       pg.set(i / doc.numPages * 0.25, `Sayfa ${i}/${doc.numPages} okunuyor`);
     }
     let res = detectQuestions(pages);
-    // Metin katmanı yoksa (taranmış kitap, yazısı çizgiye dönüştürülmüş PDF) ya da varsa da soru dizisi zayıfsa
-    // (fotoğraftan yapılmış PDF'lerdeki bozuk OCR katmanı) sayfa görüntülerinden de yerleşim çıkarılır; daha tutarlı olan seçilir.
-    const weak = !res.noText && (res.score || 0) < pages.length * 0.6;
-    if (res.noText || weak) {
+    if (res.noText) {
+      // Metin katmanı yok: sayfa görüntülerinden yerleşim çıkar (taranmış kitap, yazısı çizgiye dönüştürülmüş PDF)
       const { scanPage } = await import('../scanlayout.js');
-      const spages = [];
       for (let i = 0; i < pages.length; i++) {
         pg.set(0.25 * i / pages.length, `Sayfa ${i + 1}/${pages.length} görüntüden okunuyor`);
         const sc = 1300 / pages[i].w;
-        const pgo = await doc.getPage(i + 1);
-        const c = await renderPage(pgo, sc);
+        const c = await renderPage(await doc.getPage(i + 1), sc);
         const r = scanPage(c, sc);
-        pgo.cleanup();
-        spages.push({ w: pages[i].w, h: pages[i].h, items: r.items, imgs: r.imgs, scan: true });
+        pages[i].items = r.items; pages[i].imgs = r.imgs; pages[i].scan = true;
         c.width = 1; c.height = 1;
       }
-      const sres = detectQuestions(spages);
-      if (res.noText || (sres.questions.length && (sres.score || 0) > (res.score || 0))) {
-        const noText = res.noText;
-        res = sres;
-        if (res.questions.length) res.warnings = [noText ? 'Bu PDF\'te metin katmanı yok; sorular sayfa görüntüsünden bulundu. Kesimleri bir kez gözden geçirin.' : 'Bu PDF\'in metin katmanı güvenilir değil; sorular sayfa görüntüsünden bulundu. Kesimleri bir kez gözden geçirin.', ...(res.warnings || [])];
-        else res.noText = true;
-      }
+      res = detectQuestions(pages);
+      if (res.questions.length) res.warnings = ['Bu PDF\'te metin katmanı yok; sorular sayfa görüntüsünden bulundu. Kesimleri bir kez gözden geçirin.', ...(res.warnings || [])];
+      else res.noText = true;
     }
     if (!res.questions.length) {
       pg.close();
@@ -301,8 +291,7 @@ async function runAuto(host, src) {
         : 'Bu PDF\'te düzenli soru numarası ("1.", "2." …) bulunamadı. Soruları elle kesebilirsiniz.', 'Otomatik kesme yapılamadı');
       return;
     }
-    // Yan yana iki kitap sayfası olan taramalarda her yarı ayrı sayfa gibi kesilir: çözünürlük iki katı
-    const scale = (res.spread ? 3600 : 2000) / pages[0].w;
+    const scale = 2000 / pages[0].w;
     // Her sayfayı bir kez çiz, sorularını kes, belleği bırak
     const byPage = new Map();
     res.questions.forEach(q => { if (!byPage.has(q.page)) byPage.set(q.page, []); byPage.get(q.page).push(q); });
