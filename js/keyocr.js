@@ -66,6 +66,8 @@ function leftStraight(get, x0, y0, w, h) {
 }
 
 let TEMPLATES = null;
+/** Test araçları için: örnekleri dışarı ver / dışarıdan yükle */
+export function _templates(t) { if (t) TEMPLATES = t; return buildTemplates(); }
 function buildTemplates() {
   if (TEMPLATES) return TEMPLATES;
   const fonts = ['Arial', 'Helvetica', 'Verdana', 'Tahoma', 'Segoe UI', 'Roboto', 'Calibri', 'Times New Roman', 'Georgia', 'Cambria',
@@ -559,3 +561,6 @@ function readingOrder(items, numbered = false) {
   }
   return rows.flatMap(r => r.items);
 }
+
+/** Tek bir karakteri tanı (taranmış sayfalarda soru numarası okumak için): get(x, y) → 0/1 */
+export function classifyGlyph(get, x0, y0, w, h) { return classify(get, x0, y0, w, h); }
