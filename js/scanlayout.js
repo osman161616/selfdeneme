@@ -8,11 +8,41 @@ import { classifyGlyph } from './keyocr.js';
  * canvas: sayfanın scale (px/pt) ölçeğinde çizilmiş görüntüsü
  * Dönüş: { items: [{str,x,y,r,b,size,base,rot:false}], imgs: [{x,y,r,b,w,h}] } (pt)
  */
-export function scanPage(canvas, scale) {
+export function scanPage(canvas, scale, dbg) {
   const w = canvas.width, h = canvas.height;
   const d = canvas.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h).data;
   const ink = new Uint8Array(w * h);
-  for (let i = 0, j = 0; j < w * h; i += 4, j++) ink[j] = (d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114) < 165 ? 1 : 0;
+  // Kâğıt rengi her yerde beyaz değildir (telefonla çekilmiş, gölgeli, sararmış sayfa): eşik bölgenin kâğıt rengine göre ayarlanır.
+  // Temiz taramada kâğıt 255'tir ve eşik 165 olur.
+  const lum = new Uint8Array(w * h);
+  for (let i = 0, j = 0; j < w * h; i += 4, j++) lum[j] = d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114;
+  const B = 40, bw = Math.ceil(w / B), bh = Math.ceil(h / B);
+  const bg0 = new Float32Array(bw * bh), hist = new Uint32Array(256);
+  for (let by = 0; by < bh; by++) for (let bx = 0; bx < bw; bx++) {
+    hist.fill(0); let n = 0;
+    for (let y = by * B; y < Math.min(h, by * B + B); y += 2) for (let x = bx * B; x < Math.min(w, bx * B + B); x += 2) { hist[lum[y * w + x]]++; n++; }
+    let acc = 0, v = 255; for (let t = 255; t >= 0; t--) { acc += hist[t]; if (acc >= n * 0.1) { v = t; break; } }
+    bg0[by * bw + bx] = v;
+  }
+  // Yazıyla dolu ya da koyu resimli bloklarda komşuların kâğıt rengini al
+  const bg = new Float32Array(bw * bh);
+  for (let by = 0; by < bh; by++) for (let bx = 0; bx < bw; bx++) {
+    let m = 0; for (let yy = Math.max(0, by - 1); yy <= Math.min(bh - 1, by + 1); yy++) for (let xx = Math.max(0, bx - 1); xx <= Math.min(bw - 1, bx + 1); xx++) m = Math.max(m, bg0[yy * bw + xx]);
+    bg[by * bw + bx] = Math.max(60, m);
+  }
+  const bgAt = (x, y) => {
+    const fy = Math.min(bh - 1, Math.max(0, (y + 0.5) / B - 0.5)), y0b = Math.floor(fy), y1b = Math.min(bh - 1, y0b + 1), ty = fy - y0b;
+    const fx = Math.min(bw - 1, Math.max(0, (x + 0.5) / B - 0.5)), x0b = Math.floor(fx), x1b = Math.min(bw - 1, x0b + 1), tx = fx - x0b;
+    return (bg[y0b * bw + x0b] * (1 - tx) + bg[y0b * bw + x1b] * tx) * (1 - ty) + (bg[y1b * bw + x0b] * (1 - tx) + bg[y1b * bw + x1b] * tx) * ty;
+  };
+  for (let y = 0; y < h; y++) {
+    const fy = Math.min(bh - 1, Math.max(0, (y + 0.5) / B - 0.5)), y0b = Math.floor(fy), y1b = Math.min(bh - 1, y0b + 1), ty = fy - y0b;
+    for (let x = 0; x < w; x++) {
+      const fx = Math.min(bw - 1, Math.max(0, (x + 0.5) / B - 0.5)), x0b = Math.floor(fx), x1b = Math.min(bw - 1, x0b + 1), tx = fx - x0b;
+      const g = (bg[y0b * bw + x0b] * (1 - tx) + bg[y0b * bw + x1b] * tx) * (1 - ty) + (bg[y1b * bw + x0b] * (1 - tx) + bg[y1b * bw + x1b] * tx) * ty;
+      ink[y * w + x] = lum[y * w + x] < g * (165 / 255) ? 1 : 0;
+    }
+  }
 
   // Bağlı parçalar (8 komşuluk)
   const lab = new Int32Array(w * h), stack = new Int32Array(w * h), comps = [];
@@ -126,17 +156,37 @@ export function scanPage(canvas, scale) {
   const get = id => (x, y) => (x >= 0 && y >= 0 && x < w && y < h && lab[y * w + x] === id ? 1 : 0);
   const read = c => classifyGlyph(get(c.id), c.x0, c.y0, c.w, c.h);
 
+  if (dbg) Object.assign(dbg, { ch, words, scale, read: c => classifyGlyph(get(c.id), c.x0, c.y0, c.w, c.h) });
   const items = [];
   for (const wd of words) {
+    // Çok yassı parçalar (çizgi, noktalı/taramalı şerit deseni) yazı değildir
+    if (wd.main.every(c => c.h < ch * 0.55 && (c.h < ch * 0.3 || c.w > c.h * 2.5))) continue;
     let str = '';
     const short = wd.main.length <= 4 && wd.x1 - wd.x0 < ch * 3.2;
     if (short && (leftFree(wd) || wd.main.length <= 2)) {
       // Son parça nokta mı? (taban çizgisinde, küçük)
       wd.g.sort((a, b) => a.x0 - b.x0); wd.main.sort((a, b) => a.x0 - b.x0);
       const last = wd.g[wd.g.length - 1];
-      const dot = small(last) && last.y1 >= wd.base - ch * 0.3 && last.x0 >= wd.main[wd.main.length - 1].x1 - 1;
+      const dot = small(last) && (last.y0 + last.y1) / 2 >= wd.base - wd.capH * 0.4 && last.x0 >= wd.main[wd.main.length - 1].x1 - 1;
       const glyphs = wd.main.filter(c => c !== last || !dot);
       const rs = glyphs.map(read);
+      // Açık renkli/ince yazıda çizginin bir kısmı eşiğin altında kalır ("7"nin üst çizgisi): tanınmayan glifi kendi
+      // kutusunda daha toleranslı eşikle yeniden oku
+      rs.forEach((r, k) => {
+        if (r.d < 0.55) return;
+        const c = glyphs[k], X0 = Math.max(0, c.x0 - 2), Y0 = Math.max(0, c.y0 - 3), X1 = Math.min(w - 1, c.x1 + 2), Y1 = Math.min(h - 1, c.y1 + 2);
+        const lo = (x, y) => x >= X0 && y >= Y0 && x <= X1 && y <= Y1 && lum[y * w + x] < bgAt(x, y) * 0.86 ? 1 : 0;
+        let bx0 = X1, by0 = Y1, bx1 = X0, by1 = Y0;
+        for (let y = Y0; y <= Y1; y++) for (let x = X0; x <= X1; x++) if (lo(x, y)) { bx0 = Math.min(bx0, x); bx1 = Math.max(bx1, x); by0 = Math.min(by0, y); by1 = Math.max(by1, y); }
+        if (bx1 < bx0 || by1 - by0 > c.h * 1.6 || bx1 - bx0 > c.w * 1.8 + 2) return;
+        const r2 = classifyGlyph(lo, bx0, by0, bx1 - bx0 + 1, by1 - by0 + 1);
+        if (r2.d < r.d) rs[k] = r2;
+      });
+      // "1" yazı tipine göre çok değişir (bayraklı, ayaklı, kalın): tanınmayan ince-uzun parça, yanında rakam varsa "1"dir
+      if (rs.length >= 2 && rs.some(r => r.d < 0.55 && /\d/.test(r.ch))) {
+        const hMax = Math.max(...glyphs.map(c => c.h));
+        rs.forEach((r, k) => { const c = glyphs[k]; if ((r.d >= 0.55 || !/[\d]/.test(r.ch)) && c.w <= c.h * 0.55 && c.h >= hMax * 0.85) rs[k] = { ch: '1', d: 0.3 }; });
+      }
       const ok = rs.every(r => r.d < 0.55);
       if (ok) {
         const t = rs.map(r => r.ch).join('');
