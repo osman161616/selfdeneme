@@ -159,7 +159,10 @@ function detectCore(pages, opts = {}) {
   const imgKey = im => [im.x, im.y, im.r, im.b].map(v => Math.round(v / 6)).join(',');
   const imgRep = new Map();
   pages.forEach(p => { const seen = new Set(); (p.imgs || []).forEach(im => { const k = imgKey(im); if (!seen.has(k)) { seen.add(k); imgRep.set(k, (imgRep.get(k) || 0) + 1); } }); });
-  pages.forEach(p => { if (p.imgs) { p.furn = p.imgs.filter(im => (imgRep.get(imgKey(im)) || 0) >= 3); p.imgs = p.imgs.filter(im => (imgRep.get(imgKey(im)) || 0) < 3); } });
+  // Aynı yerde tekrar eden resim süstür (logo, kenar şeridi). Ama soruları resim olarak yapıştırılmış kitaplarda sütunu
+  // dolduran soru resimleri de sayfadan sayfaya aynı yerde durur: sütun genişliğinde ve yüksek resimler süs sayılmaz.
+  const furnOf = (p, im) => (imgRep.get(imgKey(im)) || 0) >= 3 && !((im.r - im.x) > p.w * 0.25 && (im.r - im.x) < p.w * 0.62 && (im.b - im.y) > p.h * 0.12);
+  pages.forEach(p => { if (p.imgs) { p.furn = p.imgs.filter(im => furnOf(p, im)); p.imgs = p.imgs.filter(im => !furnOf(p, im)); } });
 
   const findChain = bare => {
   // 1) Aday numaralar
@@ -401,6 +404,7 @@ function detectCore(pages, opts = {}) {
     const inFull = it => fullRanges.some(([y0, y1]) => it.y >= y0 && it.b <= y1 + 2);
     let lr = 0;
     if (R !== null) for (const it of body) if (it.r <= R - 4 && !inFull(it)) lr = Math.max(lr, it.r);
+    if (R !== null) for (const im of p.imgs || []) if (im.r <= R - 4 && im.x < R - 40 && im.r - im.x > (R - L) * 0.15 && !inFull(im)) lr = Math.max(lr, im.r);
     const leftRight = R === null ? pageRight : (lr ? Math.min(lr + 2, R - 5) : R - 8);
     const stoppers = p.items.filter(i => !i.rot && (STOPPER_UP.test(i.str) || /^Diğer sayfaya/i.test(i.str)));
     const noise = p.items.filter(i => (i.rot && (repCount.get(repKey(i)) || 0) >= repMin) || edgeTab(i));
@@ -429,7 +433,9 @@ function detectCore(pages, opts = {}) {
     // Sağ sütunun gerçek sağ kenarı: sütunun içinde başlayan yazıların bittiği yer (sağdaki kenar kutusu hariç)
     let rightRight = pageRight;
     if (R !== null) {
-      const colW = leftRight - L, rr = body.filter(it => !it.img && it.x >= R - 2 && it.x <= R + colW * 0.93).map(it => it.r);
+      // (Soruları resim olarak yapıştırılmış kitaplarda sütunda yazı yalnızca numaradır: resimlerin kenarı da sayılır)
+      const colW = leftRight - L, inCol = o => o.x >= R - 2 && o.x <= R + colW * 0.93;
+      const rr = [...body.filter(it => !it.img && inCol(it)).map(it => it.r), ...(p.imgs || []).filter(im => inCol(im) && im.r - im.x > colW * 0.15).map(im => im.r)];
       if (rr.length) rightRight = Math.min(pageRight, Math.max(...rr), R + colW * 1.12 + 8);
     }
     const inf = { anchors, footerTop, stoppers, noise, twoCol: R !== null, L, R, leftRight, pageRight, rightRight, intros };
@@ -962,13 +968,16 @@ export function cropQuestion(pageCanvas, q, scale, opts = {}) {
   ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
   ctx.drawImage(pageCanvas, x, y, w, h, 0, 0, w, h);
   ctx.fillStyle = '#fff';
-  for (const n of q.noise || []) ctx.fillRect(n.x * scale - x - 2, n.y * scale - y - 2, (n.r - n.x) * scale + 4, (n.b - n.y) * scale + 4);
+  // Resmin üstüne yazılmış eğik filigran harfleri kutu olarak silinmez (altındaki resim de silinirdi); renk temizliği yeter
+  const onImg = n => (q.imgs || []).some(im => n.x < im.r && n.r > im.x && n.y < im.b && n.b > im.y);
+  for (const n of q.noise || []) if (!(n.rot && onImg(n))) ctx.fillRect(n.x * scale - x - 2, n.y * scale - y - 2, (n.r - n.x) * scale + 4, (n.b - n.y) * scale + 4);
   for (const n of q.erase || []) ctx.fillRect(n.x * scale - x - 2, n.y * scale - y - 2, (n.r - n.x) * scale + 4, (n.b - n.y) * scale + 4);
   if (opts.watermark) {
     // Fotoğrafların açık renkli yerleri filigran sanılıp silinmesin: resim alanları korunur
     // (Yalnızca kesimin tamamen içinde kalan resimler: kırpma yoluyla gösterilen büyük resimlerin gerçek sınırı bilinemez)
     const inside = im => im.x >= r.x - 2 && im.r <= r.x + r.w + 2 && im.y >= r.y - 2 && im.b <= r.y + r.h + 2;
-    const keep = (q.imgs || []).filter(inside).map(im => {
+    // (Kesimin yarısından büyük resim sorunun kendisidir — soruları resim olarak yapıştırılmış kitaplar: filigran onda da temizlenir)
+    const keep = (q.imgs || []).filter(im => inside(im) && (im.r - im.x) * (im.b - im.y) < r.w * r.h * 0.5).map(im => {
       const ix = Math.max(0, Math.floor(im.x * scale - x)), iy = Math.max(0, Math.floor(im.y * scale - y));
       const iw = Math.min(w, Math.ceil(im.r * scale - x)) - ix, ih = Math.min(h, Math.ceil(im.b * scale - y)) - iy;
       return iw > 2 && ih > 2 ? { ix, iy, data: ctx.getImageData(ix, iy, iw, ih) } : null;
@@ -976,7 +985,15 @@ export function cropQuestion(pageCanvas, q, scale, opts = {}) {
     removeWatermark(c, opts.watermark);
     keep.forEach(k => ctx.putImageData(k.data, k.ix, k.iy));
   }
-  if (q.text && !opts.raw) dropStrays(c, { x: q.text.x * scale - x, y: q.text.y * scale - y, r: q.text.r * scale - x, b: q.text.b * scale - y }, scale);
+  if (q.text && !opts.raw) {
+    // Yazı alanına kesimle kesişen resimler de katılır (soru resim olarak yapıştırılmışsa yazı katmanında yalnızca numara vardır)
+    let bx = { ...q.text };
+    for (const im of q.imgs || []) {
+      const ix0 = Math.max(im.x, r.x), ix1 = Math.min(im.r, r.x + r.w), iy0 = Math.max(im.y, r.y), iy1 = Math.min(im.b, r.y + r.h);
+      if (ix1 - ix0 > 4 && iy1 - iy0 > 4) bx = { x: Math.min(bx.x, ix0), y: Math.min(bx.y, iy0), r: Math.max(bx.r, ix1), b: Math.max(bx.b, iy1) };
+    }
+    dropStrays(c, { x: bx.x * scale - x, y: bx.y * scale - y, r: bx.r * scale - x, b: bx.b * scale - y }, scale);
+  }
   let out = opts.trim ? opts.trim(c, 2) : c;
   // Tek satırlık parçalarda (ör. sütun sonunda yalnızca "I." kalan soru başı) kenar temizliği harfleri çizgi sanabilir
   if (!opts.raw && out.height > 16 * scale) out = sweepEdges(out, scale);
