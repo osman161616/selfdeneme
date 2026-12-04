@@ -25,8 +25,8 @@ export async function render(host) {
   ${empty ? `
   <section class="hero">
     <div>
-      <h1>Kendi soru bankanızdan <span>ödev ve deneme</span> hazırlayın.</h1>
-      <p>LGS, TYT, AYT ve YDT düzeninde denemeler; öğrenciye daha önce görmediği sorular; fotokopi makinesi ya da telefonla optik okuma; konu konu seviye analizi. Kurulum yok, üyelik yok; tüm veriler kendi bilgisayarınızda kalır.</p>
+      <h1>Kişiselleştirilmiş <span>deneme ve ödev</span> hazırlayın.</h1>
+      <p>PDF ve görsellerden kolayca soru havuzu oluşturun, LGS, TYT, AYT ve YDT düzeninde denemeler hazırlayın, fotokopi makinesi veya telefonla optikleri okuyun, detaylı analiz karneleri oluşturun ve eksiklere yönelik kişiselleştirilmiş ödevler oluşturun.</p>
       <div class="row gap" style="margin-top:18px">
         <a class="btn primary" href="#rehber">Rehberle başla</a>
         <button class="btn" id="btn-sample">Örnek verilerle dene</button>
