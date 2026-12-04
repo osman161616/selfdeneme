@@ -4,19 +4,6 @@ import { evaluateExam } from '../scoring.js';
 import { progress, toast, guard, confirmDlg } from '../ui.js';
 import { refresh, go } from '../app.js';
 
-function sheetPicture() {
-  const rows = [[0, 2, 1, 3], [1, 0, 4, 2], [3, 1, 0, 2], [2, 4, 1, 0], [4, 2, 3, 1]];
-  let d = 0;
-  const col = (title, start) => `<div><div class="h">${title}</div>${rows.map((r, i) => `<div class="r"><em>${start + i}</em>${[0, 1, 2, 3, 4].map(o => `<i class="${o === r[start % 4] ? 'f' : ''}" style="--d:${d++}"></i>`).join('')}</div>`).join('')}</div>`;
-  return `<div class="sheet" aria-hidden="true">
-    <span class="fid" style="left:-1px;top:-1px"></span><span class="fid" style="right:-1px;top:-1px"></span>
-    <div style="font:700 9px Inter,sans-serif;color:#c8264f;margin:0 0 2px 24px;letter-spacing:.04em">OPTİK CEVAP FORMU</div>
-    <div style="font:800 17px Archivo,sans-serif;color:#111;margin-left:24px">8. Sınıf Deneme 3</div>
-    <div class="cols">${col('TÜRKÇE', 1)}${col('MATEMATİK', 1 + 1)}</div>
-    <span class="fid" style="left:-1px;bottom:-1px"></span><span class="fid" style="right:-1px;bottom:-1px"></span>
-  </div>`;
-}
-
 export async function render(host) {
   const nQ = state.questions.size, nS = state.students.size, nE = state.exams.size, nD = state.docs.size;
   const empty = nQ === 0 && nS === 0 && nE === 0;
@@ -46,7 +33,7 @@ export async function render(host) {
       </div>
       <p class="small muted" style="margin-top:12px">Örnek veriler istediğiniz zaman tek tıkla silinir.</p>
     </div>
-    <div>${sheetPicture()}</div>
+    <div class="hero-video"><video src="media/tanitim.mp4" poster="media/tanitim.jpg" autoplay muted loop playsinline preload="metadata" aria-label="selfdeneme tanıtım videosu: kitaptan soru kesme, deneme, sonuç analizi ve kişisel ödev"></video></div>
   </section>` : `
   <div class="page-head"><div><h1>Panel</h1><p>${esc(state.settings.kurum || 'Hoş geldiniz')} · ${fmtDate(new Date().toISOString().slice(0, 10))}</p></div>
     <div class="row gap"><a class="btn" href="#hazirla">Ödev / deneme hazırla</a><a class="btn primary" href="#sinavlar">Optik oku</a></div></div>
