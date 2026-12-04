@@ -1,4 +1,11 @@
 import { state, saveStudents, deleteStudents, subeList } from '../db.js';
+import { status as lisansDurum } from '../license.js';
+
+function limitLine() {
+  const st = lisansDurum();
+  if (st.limit === Infinity) return `<p class="small muted" style="margin-top:4px">Ücretsiz deneme: ${st.denemeKalan} gün daha öğrenci sayısı sınırsız. <a href="#lisans">Lisans</a></p>`;
+  return `<p class="small" style="margin-top:4px;${st.over ? 'color:#b42318' : ''}">${st.count} / ${st.limit} öğrenci · <a href="#lisans">${st.mode === 'lisans' ? 'Lisans' : 'Daha fazla öğrenci için lisans'}</a></p>`;
+}
 import { esc, $, $$, normNo, cmpTr, trLower, debounce, pickFiles, readText, toCSV, downloadFile, stamp } from '../util.js';
 import { modal, confirmDlg, toast, emptyState, guard, sortableTable, alertDlg, optionList } from '../ui.js';
 import { parseStudentRows } from '../importers.js';
@@ -11,7 +18,7 @@ function examCount(no) { let n = 0; for (const e of state.exams.values()) if (e.
 export async function render(host) {
   const subeler = subeList();
   host.innerHTML = `
-  <div class="page-head"><div><h1>Öğrenciler</h1><p>Öğrenci numarası her şeyin anahtarıdır: optik formdaki numara bu listeyle eşleşir, ödev geçmişi numaraya göre tutulur.</p></div>
+  <div class="page-head"><div><h1>Öğrenciler</h1><p>Öğrenci numarası her şeyin anahtarıdır: optik formdaki numara bu listeyle eşleşir, ödev geçmişi numaraya göre tutulur.</p>${limitLine()}</div>
     <div class="row gap"><button class="btn" id="s-export">Listeyi indir</button><button class="btn" id="s-bulk">Toplu ekle</button><button class="btn primary" id="s-add">Öğrenci ekle</button></div></div>
   <div class="card">
     <div class="row gap" style="margin-bottom:12px">

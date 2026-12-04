@@ -4,7 +4,7 @@ export async function render(host) {
   host.innerHTML = `<article class="guide">
   <div class="page-head"><div><h1>Rehber</h1><p>selfdeneme ile soru bankanızı kurmaktan karneyi yazdırmaya kadar her adım. İlk kez kullanıyorsanız baştan sona bir kez okumanız yeterli; sonra ihtiyaç duyduğunuz bölüme dönebilirsiniz.</p></div></div>
   <nav class="toc scroll" aria-label="Bölümler">
-    <a href="#g-genel">Nasıl çalışır</a><a href="#g-banka">Soru bankası</a><a href="#g-kirp">Soru kırpma</a><a href="#g-toplu">Toplu yükleme</a><a href="#g-eski">Eski programdan geçiş</a><a href="#g-ogr">Öğrenciler</a><a href="#g-odev">Ödev</a><a href="#g-deneme">Deneme ve optik form</a><a href="#g-online">Online çözdürme</a><a href="#g-sinav">LGS ve YKS denemeleri</a><a href="#g-puan">Puan hesabı</a><a href="#g-okut">Formları okutma</a><a href="#g-analiz">Analiz ve karne</a><a href="#g-yedek">Yedek</a><a href="#g-sss">Sorunlar</a>
+    <a href="#g-genel">Nasıl çalışır</a><a href="#g-banka">Soru bankası</a><a href="#g-kirp">Soru kırpma</a><a href="#g-toplu">Toplu yükleme</a><a href="#g-eski">Eski programdan geçiş</a><a href="#g-ogr">Öğrenciler</a><a href="#g-odev">Ödev</a><a href="#g-deneme">Deneme ve optik form</a><a href="#g-online">Online çözdürme</a><a href="#g-sinav">LGS ve YKS denemeleri</a><a href="#g-puan">Puan hesabı</a><a href="#g-okut">Formları okutma</a><a href="#g-analiz">Analiz ve karne</a><a href="#g-yedek">Yedek</a><a href="#g-lisans">Lisans ve ücretler</a><a href="#g-sss">Sorunlar</a>
   </nav>
 
   <h2 id="g-genel">Nasıl çalışır?</h2>
@@ -165,6 +165,11 @@ export async function render(host) {
   <p><a href="#ayarlar">Ayarlar ve Yedek › Yedek al</a> tüm soruları (görselleriyle), öğrencileri, sınavları ve ayarları tek bir <code>.zip</code> dosyasına koyar. Haftada bir yedek almanızı ve dosyayı USB bellekte ya da bulut klasörünüzde saklamanızı öneririz.</p>
   <p>Yeni bilgisayarda siteyi açın, <b>Yedekten geri yükle › Değiştir</b> deyin; kaldığınız yerden devam edersiniz. İki öğretmen aynı soru bankasını kullanacaksa biri yedek alıp diğeri <b>Birleştir</b> ile yükleyebilir.</p>
   <div class="tip">Tarayıcınızın "geçmişi temizle" ayarında <b>çerezler ve site verileri</b> seçiliyse selfdeneme verileri de silinir. Temizlemeden önce yedek alın.</div>
+
+  <h2 id="g-lisans">Lisans ve ücretler</h2>
+  <p>selfdeneme'yi ilk açtığınız günden itibaren <b>90 gün</b> her şey ücretsiz ve sınırsızdır. Deneme bitince <b>30 öğrenciye kadar</b> ücretsiz kullanmaya devam edersiniz; bütün özellikler açık kalır. Daha fazla öğrenciniz varsa <a href="#lisans">Lisans</a> sayfasından yıllık plan alırsınız: 50, 100, 200, 500 ya da 1000 öğrenci.</p>
+  <p>Lisans ödemeden hemen sonra etkinleşir. Aynı kurumun bütün bilgisayarlarında kullanabilirsiniz: diğer bilgisayarda <b>Lisans › Lisansımı geri al</b> bölümüne sipariş numaranızı ve e-postanızı yazmanız yeterli. Denemeniz sürerken lisans alırsanız lisans deneme bitince başlar; yükseltmede eski lisansın kalan günleri yeni plana eklenir.</p>
+  <div class="tip">Sınır aşıldığında hiçbir veri kilitlenmez ya da silinmez. Yalnızca yeni öğrenci ekleme, optik sonuç kaydetme ve online yayın durur; görüntüleme, analiz, çıktı ve yedek her zaman açıktır.</div>
 
   <h2 id="g-sss">Sık karşılaşılan sorunlar</h2>
   <h3>"Köşe işaretleri bulunamadı"</h3>

@@ -1,5 +1,6 @@
 // Sınav değerlendirme sihirbazı: cevap anahtarı -> cevaplar (optik/txt/elle) -> kontrol -> kaydet
 import { state, saveExam, saveStudents, dersList, sortDersler, findQuestionByName, getStudent } from '../db.js';
+import { assertWithinLimit } from '../license.js';
 import { esc, $, $$, uid, normNo, todayISO, fmtDate, pickFiles, readText, parseCSV, LETTERS, loadImage, makeCanvas, cmpTr } from '../util.js';
 import { modal, confirmDlg, toast, progress, guard, alertDlg, optionList } from '../ui.js';
 import { formSpecFromQuestions, readSheet, pdfPages, imageFileToCanvas, rowCropRect, noCropRect, formGeometry } from '../omr.js';
@@ -473,6 +474,7 @@ async function renderSheet(box, s, iss, rerender) {
 }
 
 async function saveAll(onDone, dupNos) {
+  assertWithinLimit();
   const sheets = wz.sheets.filter(s => s.no);
   const noNo = wz.sheets.length - sheets.length;
   if (!sheets.length) { await alertDlg('Kaydedilecek, numarası olan form yok.'); return; }

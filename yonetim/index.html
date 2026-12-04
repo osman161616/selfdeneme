@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>selfdeneme · Satış yönetimi</title>
+<link rel="stylesheet" href="../css/app.css">
+<style>
+body{display:block;background:var(--bg,#faf6f7)} .wrap{max-width:1180px;margin:0 auto;padding:28px 20px}
+.tbl td,.tbl th{white-space:nowrap} .tbl td.w{white-space:normal;max-width:260px}
+.st-odendi{color:#1f7a3f;font-weight:700}.st-bekliyor{color:#a15c00;font-weight:700}.st-iptal{color:#888}
+.key{font:12px ui-monospace,monospace;word-break:break-all;background:#f6eff2;padding:10px;border-radius:8px}
+</style></head><body><div class="wrap">
+<h1 style="margin:0 0 4px">Satış yönetimi</h1>
+<p class="muted" style="margin:0 0 18px">Siparişleri görün, havale/EFT ile gelen ödemeleri onaylayın, elle lisans üretin. Bu sayfa hiçbir yerden bağlantı almaz; yönetim anahtarı olmadan işe yaramaz.</p>
+<section class="card"><div class="form-grid">
+  <label class="fld"><span>Sunucu</span><input id="api" value="https://api.selfdeneme.com"></label>
+  <label class="fld"><span>Yönetim anahtarı (YONETIM_ANAHTARI)</span><input id="key" type="password"></label>
+</div><div class="row gap" style="margin-top:10px"><button class="btn primary" id="load">Siparişleri getir</button><label class="check"><input type="checkbox" id="onlyWait" checked> Yalnızca bekleyenler</label></div></section>
+<section class="card" style="margin-top:16px"><h3>Siparişler</h3><div id="list" class="tbl-box"><p class="muted">Henüz yüklenmedi.</p></div></section>
+<section class="card" style="margin-top:16px"><h3>Elle lisans üret</h3>
+<p class="small muted">Siparişsiz lisans: kampanya, okul anlaşması, deneme uzatma gibi durumlar için.</p>
+<div class="form-grid">
+  <label class="fld"><span>Kurum</span><input id="lk"></label><label class="fld"><span>E-posta</span><input id="le"></label>
+  <label class="fld"><span>Öğrenci sınırı</span><select id="lp"><option>50</option><option>100</option><option>200</option><option>500</option><option>1000</option><option value="100000">Sınırsız</option></select></label>
+  <label class="fld"><span>Süre (gün)</span><input id="lg" type="number" value="365"></label>
+  <label class="fld"><span>Başlangıç</span><input id="lb" type="date"></label>
+</div><button class="btn" id="gen" style="margin-top:10px">Lisans üret</button><div id="out" style="margin-top:10px"></div></section>
+</div>
+<script type="module">
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+try { $('#api').value = localStorage.getItem('yon-api') || $('#api').value; } catch {}
+async function call(path, opt = {}) {
+  const base = $('#api').value.replace(/\/+$/, ''); try { localStorage.setItem('yon-api', base); } catch {}
+  const r = await fetch(base + path, { ...opt, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + $('#key').value, ...(opt.headers || {}) } });
+  const d = await r.json().catch(() => null);
+  if (!r.ok || !d || d.ok === false) throw new Error((d && d.error) || 'Sunucu hatası ' + r.status);
+  return d;
+}
+const tl = v => Number(v || 0).toLocaleString('tr-TR') + ' TL';
+const PL = { 50: 4000, 100: 7000, 200: 12000, 500: 20000, 1000: 30000 };
+async function load() {
+  $('#list').innerHTML = '<p class="muted">Yükleniyor…</p>';
+  try {
+    const d = await call('/lisans/yonetim/siparisler');
+    let rows = d.siparisler; if ($('#onlyWait').checked) rows = rows.filter(r => r.d === 'bekliyor');
+    $('#list').innerHTML = rows.length ? `<table class="tbl"><thead><tr><th>Sipariş</th><th>Tarih</th><th>Durum</th><th>Plan</th><th class="num">Tutar</th><th>Kurum</th><th>E-posta</th><th></th></tr></thead><tbody>${rows.map(r => `<tr>
+      <td><b>${esc(r.id)}</b></td><td>${new Date((r.t || 0) * 1000).toLocaleString('tr-TR')}</td><td class="st-${esc(r.d)}">${({ odendi: 'Ödendi', bekliyor: 'Bekliyor', iptal: 'İptal' })[r.d] || esc(r.d)}</td><td>${esc(r.p)} öğr.</td><td class="num">${tl(PL[r.p])}</td><td class="w">${esc(r.k)}</td><td>${esc(r.e)}</td>
+      <td><button class="btn sm" data-det="${esc(r.id)}">Ayrıntı</button>${r.d === 'bekliyor' ? ` <button class="btn sm primary" data-pay="${esc(r.id)}">Ödendi</button> <button class="btn sm" data-cancel="${esc(r.id)}">İptal</button>` : ''}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">Sipariş yok.</p>';
+  } catch (e) { $('#list').innerHTML = `<p style="color:#b42318">${esc(e.message)}</p>`; }
+}
+$('#load').onclick = load; $('#onlyWait').onchange = load;
+$('#list').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  try {
+    if (b.dataset.pay) {
+      const ref = prompt(`${b.dataset.pay} siparişinin ödemesi alındı mı? Banka açıklaması / dekont no (isteğe bağlı):`, 'havale');
+      if (ref === null) return;
+      const d = await call(`/lisans/yonetim/siparis/${b.dataset.pay}/odendi`, { method: 'POST', body: JSON.stringify({ ref }) });
+      alert('Onaylandı. Müşteri "Ödemeyi kontrol et" ya da "Lisansımı geri al" ile lisansını alabilir.\n\nLisans anahtarı (isterseniz e-postayla da gönderebilirsiniz):\n\n' + d.lisans);
+      load();
+    } else if (b.dataset.cancel) {
+      if (!confirm(b.dataset.cancel + ' iptal edilsin mi?')) return;
+      await call(`/lisans/yonetim/siparis/${b.dataset.cancel}/iptal`, { method: 'POST', body: '{}' }); load();
+    } else if (b.dataset.det) {
+      const { siparis: o } = await call(`/lisans/yonetim/siparis/${b.dataset.det}`);
+      const { lisans, mevcut, ...rest } = o;
+      alert(Object.entries(rest).map(([k, v]) => `${k}: ${v}`).join('\n') + (lisans ? '\n\nLisans:\n' + lisans : ''));
+    }
+  } catch (err) { alert(err.message); }
+});
+$('#gen').onclick = async () => {
+  try {
+    const d = await call('/lisans/yonetim/lisans', { method: 'POST', body: JSON.stringify({ kurum: $('#lk').value, eposta: $('#le').value, plan: +$('#lp').value, gun: +$('#lg').value, baslangic: $('#lb').value || undefined }) });
+    $('#out').innerHTML = `<p class="small">${esc(d.bilgi.k)} · ${d.bilgi.p} öğrenci · ${d.bilgi.b} – ${d.bilgi.s}</p><div class="key">${esc(d.lisans)}</div>`;
+  } catch (e) { $('#out').innerHTML = `<p style="color:#b42318">${esc(e.message)}</p>`; }
+};
+</script></body></html>

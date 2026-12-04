@@ -3,6 +3,17 @@ import { esc, fmtDate, fmtNum, $ } from '../util.js';
 import { evaluateExam } from '../scoring.js';
 import { progress, toast, guard, confirmDlg } from '../ui.js';
 import { refresh, go } from '../app.js';
+import { status as lisansDurum } from '../license.js';
+
+function lisansBanner() {
+  const st = lisansDurum();
+  const b = (txt, btn, warn) => `<div class="banner" style="margin-top:16px;${warn ? 'border-left-color:#b42318' : 'border-left-color:var(--brand)'}"><span>${txt}</span><a class="btn sm ${warn ? 'primary' : ''}" href="#lisans">${btn}</a></div>`;
+  if (st.over) return b(`Kayıtlı öğrenci sayınız (<b>${st.count}</b>) ${st.mode === 'lisans' ? 'lisansınızın' : 'ücretsiz sürümün'} sınırının (<b>${st.limit}</b>) üstünde. Yeni öğrenci ekleme, optik sonuç kaydetme ve online yayın kapalı; verilerinizin hepsi duruyor.`, 'Lisans al', true);
+  if (st.mode === 'deneme' && st.denemeKalan <= 14 && !st.lisans && st.count > 30) return b(`Ücretsiz deneme süreniz <b>${st.denemeKalan} gün</b> sonra bitiyor. ${st.count} öğrenciniz var; deneme bitince 30'dan fazla öğrenci için yıllık lisans gerekecek.`, 'Planları gör');
+  if (st.mode === 'lisans' && st.lisansKalan <= 30) return b(`Lisansınızın süresi <b>${st.lisansKalan} gün</b> sonra doluyor. Yenilerseniz yeni yıl mevcut lisansın bittiği gün başlar.`, 'Yenile');
+  if (st.mode === 'bitti' && st.count > 0) return b('Lisansınızın süresi doldu. Ücretsiz sürümde en fazla 30 öğrenci kullanılabilir.', 'Yenile', true);
+  return '';
+}
 
 export async function render(host) {
   const nQ = state.questions.size, nS = state.students.size, nE = state.exams.size, nD = state.docs.size;
@@ -43,6 +54,7 @@ export async function render(host) {
     <div class="stat"><div class="v">${fmtNum(nE, 0)}</div><div class="l">değerlendirilmiş sınav</div></div>
     <div class="stat"><div class="v">${fmtNum(nD, 0)}</div><div class="l">hazırlanan belge</div></div>
   </div>`}
+  ${!empty ? lisansBanner() : ''}
   ${!empty && backupAge !== null && backupAge >= 7 ? `<div class="banner" style="margin-top:16px"><span>Son yedeğin üzerinden <b>${backupAge} gün</b> geçti. Verileriniz yalnızca bu tarayıcıda duruyor.</span><a class="btn sm" href="#ayarlar">Şimdi yedekle</a></div>` : ''}
   ${!empty && backupAge === null && nQ > 20 ? `<div class="banner" style="margin-top:16px"><span>Henüz hiç yedek almadınız. Tarayıcı verileri silinirse soru bankanız da gider.</span><a class="btn sm" href="#ayarlar">Yedek al</a></div>` : ''}
   <div class="grid g2" style="margin-top:18px">

@@ -128,6 +128,17 @@ export function busy(btn, on, text) {
 export function guard(fn) {
   return async (...a) => {
     try { return await fn(...a); }
-    catch (e) { console.error(e); alertDlg((e && e.message) || String(e), 'Bir sorun oluştu'); }
+    catch (e) {
+      console.error(e);
+      if (e && e.lisans) { lisansDlg(e.message); return; }
+      alertDlg((e && e.message) || String(e), 'Bir sorun oluştu');
+    }
   };
+}
+
+/** Öğrenci sınırı aşıldığında: açıklama ve lisans sayfasına yönlendirme */
+export async function lisansDlg(message) {
+  const v = await modal({ title: 'Öğrenci sınırına ulaşıldı', content: `<p>${esc(message)}</p>`,
+    buttons: [{ label: 'Kapat', value: false }, { label: 'Lisans seçeneklerini gör', value: true, cls: 'primary' }] });
+  if (v === true) location.hash = 'lisans';
 }

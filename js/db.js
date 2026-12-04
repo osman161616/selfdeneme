@@ -120,6 +120,13 @@ async function delMany(store, keys) {
 }
 async function clearStore(store) { await tx(store, 'readwrite', s => { if (s) s.clear(); }); }
 
+// ---------- Meta (lisans gibi ayarlardan ayrı kayıtlar) ----------
+export async function getMetaRec(key) {
+  if (!db) return null;
+  return await new Promise(res => { try { const r = db.transaction('meta', 'readonly').objectStore('meta').get(key); r.onsuccess = () => res(r.result ? r.result.value : null); r.onerror = () => res(null); } catch { res(null); } });
+}
+export async function putMetaRec(key, value) { await putMany('meta', [{ key, value }]); }
+
 // ---------- Ayarlar ----------
 export async function saveSettings(patch) {
   Object.assign(state.settings, patch);
@@ -186,7 +193,11 @@ export function konuList(ders) {
 }
 
 // ---------- Öğrenciler ----------
-export async function saveStudents(list) {
+// Lisans kontrolü (license.js kurar): yeni öğrenci eklenmeden önce çağrılır, sınır aşılıyorsa hata atar
+let studentGate = null;
+export function setStudentGate(fn) { studentGate = fn; }
+export async function saveStudents(list, { force = false } = {}) {
+  if (studentGate && !force) studentGate(list);
   state.stuVer++;
   list.forEach(s => { s.no = normNo(s.no); state.students.set(s.no, s); });
   await putMany('students', list);
@@ -229,7 +240,9 @@ export async function deleteDoc(id) { state.docs.delete(id); await delMany('docs
 
 // ---------- Toplu ----------
 export async function wipeAll() {
+  const lis = await getMetaRec('lisans'); // lisans ve deneme başlangıcı tüm verilerin silinmesinden etkilenmez
   for (const s of STORES) await clearStore(s);
+  if (lis) await putMetaRec('lisans', lis);
   state.questions.clear(); state.students.clear(); state.exams.clear(); state.docs.clear();
   state.settings = { ...DEFAULT_SETTINGS };
 }

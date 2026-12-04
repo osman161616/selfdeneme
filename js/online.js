@@ -1,11 +1,12 @@
 // Online sınav (öğretmen tarafı): yayınlama, yönetim ve sonuçları sınava aktarma
 import { state, saveDoc, saveExam, saveStudents, getStudent, markSeen, subeList } from './db.js';
+import { assertWithinLimit } from './license.js';
 import { API_DEFAULT, SOLVE_PATH } from './config.js';
 import { api, packPackage, upload, solveUrl, maskName, cleanBase, ApiError } from './onlinepkg.js';
 import { sablon } from './sinavlar.js';
 import { puanlamaSnapshot, touch } from './scoring.js';
 import { uid, todayISO, loadImage, makeCanvas, canvasToBlob, esc, $, $$, normNo, cmpTr, LETTERS } from './util.js';
-import { modal, toast, progress, confirmDlg, alertDlg } from './ui.js';
+import { modal, toast, progress, confirmDlg, alertDlg, lisansDlg } from './ui.js';
 import qrcode from '../vendor/qrcode.mjs';
 
 export function apiBase() { return cleanBase(state.settings.onlineApi || API_DEFAULT); }
@@ -56,6 +57,7 @@ function errMsg(e) { return e instanceof ApiError ? e.message : (e && e.message)
 
 // ------------------------------------------------------------------ Yayınla
 export async function publishDialog(d, { onDone } = {}) {
+  try { assertWithinLimit(); } catch (e) { if (e.lisans) { await lisansDlg(e.message); return; } throw e; }
   if (d.online && d.online.id) return manageDialog(d, { onDone });
   const missing = d.sorular.filter(s => !s.qid || !state.questions.get(s.qid));
   if (missing.length) { await alertDlg(`Bu belgedeki ${missing.length} soru artık soru bankasında yok (silinmiş olabilir). Online yayın için soruların görselleri gerekiyor; belgeyi yeniden hazırlayın.`, 'Yayınlanamıyor'); return; }
@@ -114,6 +116,7 @@ export async function publishDialog(d, { onDone } = {}) {
 }
 
 async function doPublish(d, opt) {
+  assertWithinLimit();
   const base = apiBase();
   const pg = progress('Online sınav hazırlanıyor');
   let created = null;
@@ -212,7 +215,7 @@ export async function manageDialog(d, { onDone, fresh = false } = {}) {
     q('#op-imp').addEventListener('click', async () => {
       const b = q('#op-imp'); b.disabled = true;
       try { const r = await importResults(d, info.subs); toast(r.msg); draw(m); }
-      catch (e) { await alertDlg(errMsg(e), 'Aktarılamadı'); b.disabled = false; }
+      catch (e) { if (e.lisans) await lisansDlg(e.message); else await alertDlg(errMsg(e), 'Aktarılamadı'); b.disabled = false; }
     });
     q('#op-end') && q('#op-end').addEventListener('click', async () => {
       if (!await confirmDlg('Sınav şimdi bitirilsin mi? Henüz göndermemiş öğrenciler cevaplarını gönderemez (bağlantısı kopanlar için 10 dakika tolerans vardır).', { ok: 'Şimdi bitir', danger: true })) return;

@@ -2,6 +2,7 @@ import { initDB, state } from './db.js';
 import { $, esc } from './util.js';
 import { bus } from './app.js';
 import { alertDlg } from './ui.js';
+import { initLicense, status as lisansDurum } from './license.js';
 
 const ICON = {
   panel: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
@@ -12,6 +13,7 @@ const ICON = {
   sinavlar: '<rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="9" cy="9" r="1.8"/><circle cx="15" cy="9" r="1.8"/><circle cx="9" cy="15" r="1.8"/><circle cx="15" cy="15" r="1.8" fill="currentColor"/>',
   analiz: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
   ayarlar: '<circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
+  lisans: '<path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/>',
   rehber: '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5M8 7h7"/>',
 };
 
@@ -26,6 +28,7 @@ const ROUTES = [
   { id: 'analiz', label: 'Seviye Analizi', mod: () => import('./pages/analysis.js') },
   { sep: true },
   { id: 'ayarlar', label: 'Ayarlar ve Yedek', mod: () => import('./pages/settings.js') },
+  { id: 'lisans', label: 'Lisans', mod: () => import('./pages/license.js') },
   { id: 'rehber', label: 'Rehber', mod: () => import('./pages/guide.js') },
 ];
 
@@ -36,9 +39,17 @@ function renderNav(cur) {
 function renderFoot() {
   const p = state.persistent;
   $('#side-foot').innerHTML = `<div class="store"><span class="dot ${p ? '' : 'warn'}"></span>${p ? 'Veriler bu tarayıcıda saklanıyor' : 'Geçici mod: veriler kaydedilmiyor'}</div>
-  <div style="margin-top:6px">${state.questions.size} soru · ${state.students.size} öğrenci · ${state.exams.size} sınav</div>`;
+  <div style="margin-top:6px">${state.questions.size} soru · ${state.students.size} öğrenci · ${state.exams.size} sınav</div>
+  ${lisansFoot()}`;
 }
 
+function lisansFoot() {
+  let st; try { st = lisansDurum(); } catch { return ''; }
+  const t = st.mode === 'deneme' ? `Ücretsiz deneme: ${st.denemeKalan} gün kaldı`
+    : st.mode === 'lisans' ? `Lisans: ${st.count} / ${st.limit} öğrenci`
+      : `Ücretsiz sürüm: ${st.count} / ${st.limit} öğrenci`;
+  return `<a href="#lisans" class="lic-foot ${st.over ? 'warn' : ''}">${esc(t)}</a>`;
+}
 window.addEventListener('sd:data', () => renderFoot());
 let current = null, renderToken = 0;
 async function route() {
@@ -74,6 +85,7 @@ window.addEventListener('unhandledrejection', e => { console.error(e.reason); })
 (async () => {
   try { await initDB(); }
   catch (e) { await alertDlg('Yerel veritabanı açılamadı: ' + e.message); }
+  try { await initLicense(); } catch (e) { console.error('Lisans okunamadı', e); }
   if (!state.persistent) {
     const b = document.createElement('div');
     b.className = 'banner';

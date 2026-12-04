@@ -127,7 +127,7 @@ export async function importLegacy(rawFiles, onProgress) {
     } catch (e) { sum.hatalar.push(`${f.path}: ${e.message}`); }
     onProgress && onProgress(++done / total, f.name);
   }
-  await saveStudents(studs);
+  await saveStudents(studs, { force: true }); // eski programdan taşıma: veri kaybı olmasın, sınır sonraki işlemlerde uygulanır
   // Sınavlar
   for (const f of examsJ) {
     try {
@@ -160,7 +160,7 @@ export function legacyExamToExam(j, fallbackName) {
     out[n] = { isim: r.Isim || '', sube: String(r.Sinif || ''), cevaplar: ans };
     if (!state.students.has(n)) studs.push({ no: n, isim: r.Isim || '', sube: String(r.Sinif || ''), gorulen: {} });
   }
-  if (studs.length) saveStudents(studs);
+  if (studs.length) saveStudents(studs, { force: true });
   const p = puanlamaSnapshot();
   return { id: uid('e'), isim: j.SinavIsmi || fallbackName || 'Sınav', tarih: trDateToISO(j.Tarih), secenek: 5, sorular, sonuclar: out, puanlama: p, kaynak: 'eski program', created: Date.now() };
 }
@@ -205,7 +205,7 @@ export async function importBackup(file, { replace = false } = {}, onProgress) {
   }
   await saveQuestions(qs);
   const studs = (data.students || []).filter(s => replace || !state.students.has(s.no));
-  await saveStudents(studs);
+  await saveStudents(studs, { force: true }); // yedekten geri yükleme hiçbir zaman engellenmez
   for (const e of data.exams || []) if (replace || !state.exams.has(e.id)) await saveExam(e);
   for (const d of data.docs || []) if (replace || !state.docs.has(d.id)) await saveDoc(d);
   if (replace && data.settings) await saveSettings({ ...DEFAULT_SETTINGS, ...data.settings });
