@@ -4,7 +4,7 @@ import { esc, $, $$, fmtNum } from '../util.js';
 import { modal, toast, guard, alertDlg, busy } from '../ui.js';
 import { refresh } from '../app.js';
 import { PLANLAR, DENEME_GUN, UCRETSIZ_OGRENCI, SATICI } from '../config.js';
-import { lic, status, suggestedPlan, activate, removeLicense, fmtLisansTarih } from '../license.js';
+import { lic, status, activate, removeLicense, fmtLisansTarih } from '../license.js';
 import { api } from '../onlinepkg.js';
 import { apiBase } from '../online.js';
 
@@ -46,16 +46,16 @@ function statusCard(st) {
 }
 
 function planCards(st) {
-  const rec = suggestedPlan(st.count);
+  const POP = 200; // "Popüler" olarak öne çıkan plan
   const cur = st.mode === 'lisans' ? st.lisans.p : 0;
   return `<div class="plans">${PLANLAR.map(p => {
     const small = p.ogrenci < st.count;
     const label = cur && p.ogrenci === cur ? 'Yenile' : cur && p.ogrenci > cur ? 'Yükselt' : 'Satın al';
-    return `<div class="plan ${p.ogrenci === rec.ogrenci && !small ? 'rec' : ''} ${small ? 'dis' : ''}">
+    return `<div class="plan ${p.ogrenci === POP && !small ? 'rec' : ''} ${small ? 'dis' : ''}">
       <div class="n">${p.ogrenci} öğrenciye kadar</div>
       <div class="p">${tl(p.ucret)} <small>/ yıl</small></div>
       <div class="m">Aylık yaklaşık ${tl(Math.round(p.ucret / 12))} · öğrenci başı yılda ${tl(Math.round(p.ucret / p.ogrenci))}</div>
-      <button class="btn ${p.ogrenci === rec.ogrenci && !small ? 'primary' : ''}" data-plan="${p.ogrenci}" ${small ? 'disabled title="Kayıtlı öğrenci sayınız bu planın sınırından fazla"' : ''}>${label}</button>
+      <button class="btn ${p.ogrenci === POP && !small ? 'primary' : ''}" data-plan="${p.ogrenci}" ${small ? 'disabled title="Kayıtlı öğrenci sayınız bu planın sınırından fazla"' : ''}>${label}</button>
     </div>`;
   }).join('')}</div>
   <p class="small muted" style="margin:10px 0 0">Fiyatlar yıllıktır, ${kdv()}. Tek seferlik ödeme; otomatik yenileme yoktur. Bütün planlarda tüm özellikler açıktır, yalnızca öğrenci sayısı değişir. ${UCRETSIZ_OGRENCI} öğrenciye kadar ücretsizdir.</p>`;

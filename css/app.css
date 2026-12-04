@@ -301,7 +301,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--brand);outline:none;b
 .plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px}
 .plan{border:1px solid var(--line);border-radius:14px;padding:18px;background:var(--panel);display:flex;flex-direction:column;gap:6px;position:relative}
 .plan.rec{border-color:var(--brand);box-shadow:0 0 0 2px rgb(200 38 79/.15)}
-.plan.rec::before{content:'Size uygun';position:absolute;top:-11px;left:14px;background:var(--brand);color:#fff;font-size:12px;font-weight:700;padding:2px 10px;border-radius:999px}
+.plan.rec::before{content:'Popüler';position:absolute;top:-11px;left:14px;background:var(--brand);color:#fff;font-size:12px;font-weight:700;padding:2px 10px;border-radius:999px}
 .plan.dis{opacity:.5}
 .plan .n{font-size:15px;font-weight:700}
 .plan .p{font-size:24px;font-weight:800;letter-spacing:-.01em;white-space:nowrap}
