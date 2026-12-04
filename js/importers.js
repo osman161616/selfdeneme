@@ -2,6 +2,7 @@
 import { state, saveQuestions, saveStudents, saveExam, saveDoc, saveSettings, uniqueName, findQuestionByName, wipeAll, DEFAULT_SETTINGS } from './db.js';
 import { uid, normNo, trDateToISO, makeCanvas, canvasToBlob, readText, LETTERS, todayISO } from './util.js';
 import { puanlamaSnapshot } from './scoring.js';
+import { lic, adoptTrialStart } from './license.js';
 
 const IMG_RE = /\.(png|jpe?g|webp|gif|bmp)$/i;
 
@@ -173,7 +174,7 @@ export async function exportBackup(onProgress) {
   const meta = qs.map(({ img, ...rest }) => ({ ...rest, file: `sorular/${rest.id}.${img && img.type === 'image/jpeg' ? 'jpg' : 'png'}` }));
   qs.forEach((q, i) => { if (q.img) zip.file(meta[i].file, q.img); });
   const data = {
-    app: 'selfdeneme', surum: 1, tarih: new Date().toISOString(),
+    app: 'selfdeneme', surum: 1, tarih: new Date().toISOString(), denemeBaslangic: lic.ilk || null,
     settings: state.settings, questions: meta,
     students: [...state.students.values()], exams: [...state.exams.values()].map(({ _v, ...e }) => e), docs: [...state.docs.values()],
   };
@@ -190,6 +191,7 @@ export async function importBackup(file, { replace = false } = {}, onProgress) {
   const data = JSON.parse(await jf.async('string'));
   if (data.app !== 'selfdeneme') throw new Error('Yedek dosyası tanınmadı.');
   if (replace) await wipeAll();
+  if (data.denemeBaslangic) await adoptTrialStart(data.denemeBaslangic);
   const qs = [];
   let i = 0;
   for (const m of data.questions || []) {

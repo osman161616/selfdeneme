@@ -168,7 +168,7 @@ export async function render(host) {
 
   <h2 id="g-lisans">Lisans ve ücretler</h2>
   <p>selfdeneme'yi ilk açtığınız günden itibaren <b>90 gün</b> her şey ücretsiz ve sınırsızdır. Deneme bitince <b>30 öğrenciye kadar</b> ücretsiz kullanmaya devam edersiniz; bütün özellikler açık kalır. Daha fazla öğrenciniz varsa <a href="#lisans">Lisans</a> sayfasından yıllık plan alırsınız: 50, 100, 200, 500 ya da 1000 öğrenci.</p>
-  <p>Lisans ödemeden hemen sonra etkinleşir. Aynı kurumun bütün bilgisayarlarında kullanabilirsiniz: diğer bilgisayarda <b>Lisans › Lisansımı geri al</b> bölümüne sipariş numaranızı ve e-postanızı yazmanız yeterli. Denemeniz sürerken lisans alırsanız lisans deneme bitince başlar; yükseltmede eski lisansın kalan günleri yeni plana eklenir.</p>
+  <p>Lisans ödemeden hemen sonra etkinleşir. Aynı kurumun bütün bilgisayarlarında kullanabilirsiniz: diğer bilgisayarda <b>Lisans › Lisansımı geri al</b> bölümüne sipariş numaranızı ve e-postanızı yazmanız yeterli. Deneme süresi bilgisayara göre değil kurumun verisine göre işler: yedeği başka bir bilgisayara geri yüklediğinizde deneme baştan başlamaz, kaldığı yerden devam eder. Denemeniz sürerken lisans alırsanız lisans deneme bitince başlar; yükseltmede eski lisansın kalan günleri yeni plana eklenir.</p>
   <div class="tip">Sınır aşıldığında hiçbir veri kilitlenmez ya da silinmez. Yalnızca yeni öğrenci ekleme, optik sonuç kaydetme ve online yayın durur; görüntüleme, analiz, çıktı ve yedek her zaman açıktır.</div>
 
   <h2 id="g-sss">Sık karşılaşılan sorunlar</h2>

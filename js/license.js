@@ -67,6 +67,14 @@ export async function activate(token) {
   return d;
 }
 
+/** Yedekten gelen deneme başlangıcı: daha erkense onu kullan (yedekle yeni bilgisayara geçince deneme yenilenmez) */
+export async function adoptTrialStart(ts) {
+  ts = Number(ts);
+  if (!(ts > Date.UTC(2024, 0, 1)) || ts > Date.now() || ts >= lic.ilk) return false;
+  lic.ilk = ts; await persist(); window.dispatchEvent(new Event('sd:data'));
+  return true;
+}
+
 export async function removeLicense() { lic.data = null; lic.token = ''; await persist(); window.dispatchEvent(new Event('sd:data')); }
 
 const fmt = iso => new Date(iso).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });
