@@ -137,8 +137,9 @@ export class DocWriter {
     this.text(str, { ...opts, w: opts.w || this.W });
     this.y += h + (opts.after ?? 2);
   }
-  async heading(str, sub = '') {
-    await this.ensure(14);
+  async heading(str, sub = '', keep = 26) {
+    // Başlık sayfanın dibinde yalnız kalmasın: ardından gelen içeriğin ilk satırları için de yer olsun.
+    await this.ensure(14 + keep);
     const ctx = this.ctx, k = this.k;
     this.y += 2;
     ctx.fillStyle = BRAND; ctx.fillRect(this.m * k, this.y * k, 1.2 * k, 5.2 * k);
