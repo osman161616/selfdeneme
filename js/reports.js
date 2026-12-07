@@ -9,6 +9,10 @@ const ptAd = pt => (PUAN_TURLERI[pt] ? PUAN_TURLERI[pt].ad : pt);
 const nn = v => (v === null || v === undefined ? -1e9 : v);
 
 const pct = v => '%' + fmtNum(v * 100, 1);
+// Doğru oranı rengi: kırmızı zayıf, turuncu orta, yeşil iyi (ekrandaki --bad/--warn/--ok ile aynı).
+// Seviye rengi: Durum sütunuyla aynı eşikler (Geliştirilmeli <2, Orta <3, İyi ve üstü).
+const SEVIYERENK = v => v < 2 ? '#c42d2d' : v < 3 ? '#d98a00' : '#22804a';
+const ORANRENK = o => o < 0.4 ? '#c42d2d' : o < 0.6 ? '#d98a00' : '#22804a';
 const LVFILL = s => s < 2 ? '#fde2e2' : s < 3 ? '#fff0d6' : s < 4 ? '#dcf3ee' : '#dff2e3';
 
 /** Öğrencinin ödevlerde gördüğü soru sayıları: {ders: n, 'ders\0konu': n} */
@@ -156,13 +160,13 @@ export async function genelKarne(scope, exams) {
   const dg = [...statsBy(items, it => it.ders).values()].sort((a, b) => dersIndex(a.ders) - dersIndex(b.ders) || cmpTr(a.ders, b.ders));
   await doc.table([{ label: 'Ders', w: 56 }, { label: 'Soru', w: 16, align: 'right' }, { label: 'Doğru oranı', w: 26, align: 'right' }, { label: 'Seviye', w: 18, align: 'right' }, { label: 'Durum', w: 36 }, { label: scope.tip === 'ogrenci' ? 'Ödevde çözülen' : '', w: 34, align: 'right' }],
     dg.map(g => [g.ders, g.soru, pct(g.oran), fmtNum(g.seviye, 2), seviyeToStr(g.seviye), scope.tip === 'ogrenci' ? (seen[g.ders] || 0) : '']), { style: (ri, ci) => ci === 4 ? { fill: LVFILL(dg[ri].seviye) } : null });
-  await doc.bars(dg.map(g => ({ label: g.ders, frac: g.oran, text: pct(g.oran) })));
+  await doc.bars(dg.map(g => ({ label: g.ders, frac: g.oran, text: pct(g.oran), color: SEVIYERENK(g.seviye) })));
   // Öncelikli konular
   const kg = [...statsBy(items, it => it.ders + '\u0000' + it.konu).values()];
   const pri = kg.filter(g => g.soru >= 2).sort((a, b) => a.oran - b.oran || a.seviye - b.seviye).slice(0, 8);
   if (pri.length) {
-    await doc.heading('Öncelikli çalışılacak konular', 'en düşük doğru oranı');
-    await doc.bars(pri.map(g => ({ label: `${g.konu} (${g.ders.slice(0, 3)})`, frac: g.oran, text: pct(g.oran), color: g.oran < 0.4 ? '#c42d2d' : g.oran < 0.6 ? '#d98a00' : '#c8264f' })));
+    await doc.heading('Öncelikli çalışılacak konular', 'kırmızı %40 altı · turuncu %40–60 · yeşil %60 ve üstü');
+    await doc.bars(pri.map(g => ({ label: `${g.konu} (${g.ders.slice(0, 3)})`, frac: g.oran, text: pct(g.oran), color: ORANRENK(g.oran) })));
   }
   await doc.heading('Konu analizi');
   const ks = kg.sort((a, b) => dersIndex(a.ders) - dersIndex(b.ders) || cmpTr(a.ders, b.ders) || a.oran - b.oran);
