@@ -1,5 +1,6 @@
 // Deneme analiz karnesi, genel analiz karnesi, sıralı liste
 import { state, sortDersler, getStudent, dersIndex } from './db.js';
+import { say } from './olcum.js';
 import { fmtNum, fmtDate, round, sinifOf, cmpTr } from './util.js';
 import { evaluateExam, seviyeHesapla, seviyeToStr, statsBy, collectItems, inScope, dogruOrani } from './scoring.js';
 import { DocWriter, mergePdfs } from './pdfdoc.js';
@@ -108,6 +109,7 @@ export async function denemeKarneleri(exam, nos, opts, onProgress) {
     pdfs.push(await denemeKarnesiOne(exam, ev, list[i], opts));
   }
   onProgress && onProgress(1, 'Birleştiriliyor');
+  say('karne');
   return pdfs.length === 1 ? pdfs[0] : await mergePdfs(pdfs);
 }
 
@@ -120,6 +122,7 @@ export function scopeLabel(scope) {
 
 /** Genel analiz karnesi (birden çok sınav) */
 export async function genelKarne(scope, exams) {
+  say('karne');
   const sorted = exams.slice().sort((a, b) => (a.tarih || '').localeCompare(b.tarih || ''));
   const items = collectItems(sorted, scope);
   if (!items.length) throw new Error('Seçilen sınavlarda bu kapsama ait sonuç yok.');

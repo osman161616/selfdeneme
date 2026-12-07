@@ -1,4 +1,5 @@
 import { state, saveSettings, wipeAll, storageEstimate, hasSample, removeSample, dersList, DEFAULT_SETTINGS, derslerFor } from '../db.js';
+import { say, olcumAcik, setOlcumAcik } from '../olcum.js';
 import { PUAN_TURLERI, ALANLAR, katsayi, PT_SIRA } from '../sinavlar.js';
 import { esc, $, $$, pickFiles, makeCanvas, downloadFile, stamp, fmtNum } from '../util.js';
 import { modal, confirmDlg, toast, progress, guard, alertDlg } from '../ui.js';
@@ -72,7 +73,7 @@ export async function render(host) {
     <div class="row gap" style="margin-top:10px"><button class="btn sm" id="s-apit">Bağlantıyı sına</button><span class="small" id="s-apir"></span></div>
   </section>
   <section class="card" style="margin-top:16px"><h3>Veriler ve yedek</h3>
-    <p class="muted" style="margin-top:0">Tüm sorularınız, öğrencileriniz ve sınavlarınız yalnızca bu tarayıcıda saklanır; online yayınladığınız sınavlar dışında hiçbir şey sunucuya gönderilmez. Tarayıcı verilerini temizlerseniz ya da başka bilgisayara geçerseniz yedek dosyanızla geri yükleyebilirsiniz.</p>
+    <p class="muted" style="margin-top:0">Tüm sorularınız, öğrencileriniz ve sınavlarınız yalnızca bu tarayıcıda saklanır; online yayınladığınız sınavlar dışında sunucuya gönderilmez. Tarayıcı verilerini temizlerseniz ya da başka bilgisayara geçerseniz yedek dosyanızla geri yükleyebilirsiniz.</p>
     <div class="grid g4" style="margin:12px 0">
       <div class="stat"><div class="v">${fmtNum(state.questions.size, 0)}</div><div class="l">soru</div></div>
       <div class="stat"><div class="v">${fmtNum(state.students.size, 0)}</div><div class="l">öğrenci</div></div>
@@ -83,8 +84,13 @@ export async function render(host) {
     <div class="row gap" style="margin-top:10px"><button class="btn primary" id="s-bak">Yedek al (.zip)</button><button class="btn" id="s-res">Yedekten geri yükle</button>
       ${hasSample() ? '<button class="btn" id="s-sx">Örnek verileri sil</button>' : '<button class="btn" id="s-sl">Örnek veri yükle</button>'}
       <button class="btn danger" id="s-wipe">Tüm verileri sil</button></div>
+  </section>
+  <section class="card" style="margin-top:16px"><h3>Kullanım istatistiği</h3>
+    <p class="small muted" style="margin-top:0">Programı geliştirmemize yardım etmek için günde bir kez anonim sayılar gönderilir: bu tarayıcıya özgü rastgele bir numara ve o gün kaç deneme, ödev, optik okuma gibi işlem yapıldığı; ayrıca kullanım türü (deneme, ücretsiz, lisanslı) ve öğrenci sayısının aralığı (ör. 31-50). Öğrenci adı, soru, sınav sonucu ya da kurum bilgisi gönderilmez.</p>
+    <label class="check"><input type="checkbox" id="s-olcum" ${olcumAcik() ? 'checked' : ''}> Anonim kullanım sayılarını gönder</label>
   </section>`;
 
+  $('#s-olcum', host).addEventListener('change', e => { setOlcumAcik(e.target.checked); toast(e.target.checked ? 'Kullanım istatistiği açıldı.' : 'Kullanım istatistiği kapatıldı; bekleyen sayılar silindi.'); });
   const save = guard(async (patch, msg = 'Kaydedildi') => { await saveSettings(patch); toast(msg); });
   const num = (id, key, min, max) => $(id, host).addEventListener('change', e => { let v = Number(e.target.value); if (Number.isNaN(v)) v = DEFAULT_SETTINGS[key]; v = Math.max(min, Math.min(max, v)); e.target.value = v; save({ [key]: v }); });
   $('#s-kurum', host).addEventListener('change', e => save({ kurum: e.target.value.trim() }));
@@ -149,7 +155,7 @@ export async function render(host) {
   const sl = $('#s-sl', host); if (sl) sl.addEventListener('click', guard(async () => {
     const { loadSample } = await import('../sample.js');
     const pg = progress('Örnek veriler hazırlanıyor');
-    try { await loadSample((f, t) => pg.set(f, t)); } finally { pg.close(); }
+    try { await loadSample((f, t) => pg.set(f, t)); say('ornek'); } finally { pg.close(); }
     toast('Örnek veriler yüklendi.'); render(host);
   }));
   const sx = $('#s-sx', host); if (sx) sx.addEventListener('click', guard(async () => { if (!await confirmDlg('Örnek veriler silinecek.', { ok: 'Sil', danger: true })) return; await removeSample(); toast('Örnek veriler silindi.'); render(host); }));

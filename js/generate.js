@@ -1,5 +1,6 @@
 // Soru seçimi, otomatik ödev planı ve belge üretimi (ortak)
 import { state, saveDoc, markSeen, sortDersler, examsSorted } from './db.js';
+import { say } from './olcum.js';
 import { esc, sample, shuffle, uid, todayISO, downloadFile, safeFile, toCSV, $$, round } from './util.js';
 import { modal, toast } from './ui.js';
 import { buildBooklet, buildAnswerKeyPdf, makeSections, keyToCsvRows } from './layout.js';
@@ -153,7 +154,7 @@ export async function zipFiles(entries) {
 /** Bir belge kaydı oluştur */
 export async function recordDoc(d) {
   const doc = { id: uid('d'), created: Date.now(), tarih: todayISO(), ...d };
-  await saveDoc(doc);
+  await saveDoc(doc); say(doc.tur === 'deneme' ? 'deneme' : 'odev');
   return doc;
 }
 

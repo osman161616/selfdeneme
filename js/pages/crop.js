@@ -1,4 +1,5 @@
 import { state, saveQuestions, deleteQuestions, dersList, konuList } from '../db.js';
+import { say } from '../olcum.js';
 import { esc, $, $$, pickFiles, makeCanvas, trimCanvas, canvasToBlob, LETTERS } from '../util.js';
 import { toast, progress, guard, alertDlg, confirmDlg, modal } from '../ui.js';
 import { normalizeItems, pageImages, detectQuestions, matchDers, parseKeyText, renderPage, detectWatermark, cropQuestion, removeWatermark, stackStem } from '../autocrop.js';
@@ -235,7 +236,7 @@ async function saveSel(host) {
   const base = p.src.name.replace(/\.[^.]+$/, '').slice(0, 30);
   const mmw = p.src.type === 'pdf' && p.ptW ? +(c.width * (p.ptW / S.canvas.width) * 25.4 / 72).toFixed(2) : undefined;
   const q = newQuestion({ ders: S.ders, konu: S.konu, zorluk: S.zorluk, ad: `${base}_s${p.index}_${(S.saved.length + 1)}${S.cevap ? '_' + S.cevap.toLowerCase() : ''}.png`, cevap: S.cevap, yatay: S.yatay, blob, w: c.width, h: c.height, mmw, kaynak: p.src.name });
-  await saveQuestions([q]);
+  await saveQuestions([q]); say('soru');
   S.saved.push({ id: q.id, page: p, r: { ...S.sel }, label: `${S.saved.length + 1}${S.cevap ? ' · ' + S.cevap : ''}` });
   toast(`Kaydedildi: ${S.ders} › ${S.konu} · Z${S.zorluk}${S.cevap ? ' · ' + S.cevap : ' · cevapsız'}`);
   S.sel = null; S.cevap = ''; S.yatayManual = false;
@@ -570,6 +571,7 @@ async function saveAuto(host) {
   const pg = progress('Bankaya kaydediliyor');
   try {
     for (let k = 0; k < qs.length; k++) { await saveQuestions([qs[k].q]); qs[k].it.saved = true; qs[k].it.include = false; pg.set((k + 1) / qs.length); }
+    say('soru', qs.length);
   } finally { pg.close(); }
   toast(`${qs.length} soru bankaya kaydedildi.`);
   renderAuto(host);

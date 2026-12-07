@@ -1,5 +1,6 @@
 // Lisans sayfası: durum, yıllık planlar, sipariş ve ödeme, lisans anahtarı, sözleşmeler
 import { state } from '../db.js';
+import { say } from '../olcum.js';
 import { esc, $, $$, fmtNum } from '../util.js';
 import { modal, toast, guard, alertDlg, busy } from '../ui.js';
 import { refresh } from '../app.js';
@@ -82,7 +83,7 @@ function legal() {
     <p>Lisans anahtarı anında teslim edildiği için cayma hakkı bulunmaz. Ödeme alındığı halde lisans teslim edilemediyse ya da yazılım satıcıdan kaynaklanan bir hata nedeniyle kullanılamıyorsa ${esc(S.eposta)} adresine yazın; sorun giderilemezse ödemeniz 14 gün içinde aynı karta iade edilir.</p>
   </details>
   <details><summary>Gizlilik ve kişisel veriler (KVKK)</summary>
-    <p>Öğrenci, soru ve sınav verileriniz yalnızca kendi bilgisayarınızda saklanır, satıcıya iletilmez. Sipariş sırasında verdiğiniz ad, kurum, e-posta, telefon ve fatura bilgileri yalnızca faturalandırma, lisans teslimi ve destek için işlenir; yasal saklama süreleri dışında tutulmaz ve üçüncü kişilerle (ödeme kuruluşu ve mali müşavir dışında) paylaşılmaz. Haklarınız için: ${esc(S.eposta)}.</p>
+    <p>Öğrenci, soru ve sınav verileriniz yalnızca kendi bilgisayarınızda saklanır, satıcıya iletilmez. Sipariş sırasında verdiğiniz ad, kurum, e-posta, telefon ve fatura bilgileri yalnızca faturalandırma, lisans teslimi ve destek için işlenir; yasal saklama süreleri dışında tutulmaz ve üçüncü kişilerle (ödeme kuruluşu ve mali müşavir dışında) paylaşılmaz. Program, kapatılabilir anonim kullanım sayıları da gönderir (tarayıcıya özgü rastgele bir numara, günlük işlem sayıları, kullanım türü ve öğrenci sayısı aralığı); bunlar kişiyi tanımlamaz ve en fazla 13 ay saklanır. Ayarlar sayfasından kapatabilirsiniz. Haklarınız için: ${esc(S.eposta)}.</p>
   </details>
   </section>`;
 }
@@ -224,7 +225,7 @@ async function orderDialog(planN) {
     if (e.code === 'odeme-yok') { await alertDlg('Online ödeme henüz açılmadı. Lisans satın almak için ' + SATICI.eposta + ' adresine yazabilirsiniz.' + (e.message ? '\n\n' + e.message : ''), 'Ödeme şu an kullanılamıyor'); return; }
     await alertDlg(e.message, 'Sipariş oluşturulamadı'); return;
   }
-  setPending({ id: r.id, eposta: save.eposta, plan: planN, t: Date.now() });
+  setPending({ id: r.id, eposta: save.eposta, plan: planN, t: Date.now() }); say('siparis');
   if (r.odemeUrl) { location.href = r.odemeUrl; return; }
   // Online ödeme henüz bağlı değilse: sipariş kaydedildi, ödeme havale/EFT ile alınıp satıcı tarafından onaylanır
   await alertDlg(`Siparişiniz alındı. Sipariş no: ${r.id}\nTutar: ${tl(r.tutar)}\n\n${r.mesaj || `Kartla online ödeme şu an kullanılamıyor. Ödeme bilgileri için sipariş numaranızla ${SATICI.eposta} adresine yazın.`}\n\nÖdemeniz onaylanınca bu sayfadaki "Ödemeyi kontrol et" düğmesiyle lisansınız etkinleşir.`, 'Sipariş alındı');

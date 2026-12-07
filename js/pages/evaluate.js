@@ -1,5 +1,6 @@
 // Sınav değerlendirme sihirbazı: cevap anahtarı -> cevaplar (optik/txt/elle) -> kontrol -> kaydet
 import { state, saveExam, saveStudents, dersList, sortDersler, findQuestionByName, getStudent } from '../db.js';
+import { say } from '../olcum.js';
 import { assertWithinLimit } from '../license.js';
 import { esc, $, $$, uid, normNo, todayISO, fmtDate, pickFiles, readText, parseCSV, LETTERS, loadImage, makeCanvas, cmpTr } from '../util.js';
 import { modal, confirmDlg, toast, progress, guard, alertDlg, optionList } from '../ui.js';
@@ -501,7 +502,7 @@ async function saveAll(onDone, dupNos) {
   } else {
     exam = { id: uid('e'), tur: wz.tur || null, kismi: !!(wz.tur && wz.kismi), tytExamId: wz.tytExamId || null, isim: (wz.isim || 'Sınav').trim(), tarih: wz.tarih || todayISO(), secenek: wz.secenek, sorular: wz.key.map(k => ({ ...k })), sonuclar, puanlama: puanlamaSnapshot(), form: wz.form, docId: wz.docId || null, kaynak: [...new Set(sheets.map(s => s.kaynak))].join(', '), created: Date.now() };
   }
-  await saveExam(exam);
+  await saveExam(exam); say('optik');
   const id = exam.id;
   toast(`${Object.keys(sonuclar).length} öğrencinin sonucu kaydedildi${newStuds.length ? `, ${newStuds.length} öğrenci kaydı eklendi ya da güncellendi` : ''}.`);
   reset();

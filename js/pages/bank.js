@@ -1,4 +1,5 @@
 import { state, saveQuestions, deleteQuestions, dersList, konuList, sortDersler, uniqueName, saveExam, examsSorted } from '../db.js';
+import { say } from '../olcum.js';
 import { esc, $, $$, cmpTr, fmtDate, fmtPct, pickFiles, LETTERS, trLower, debounce } from '../util.js';
 import { modal, confirmDlg, toast, progress, emptyState, guard, optionList, alertDlg, promptDlg } from '../ui.js';
 import { normalizeImage, parseName, newQuestion, importLegacy, filesFromZip } from '../importers.js';
@@ -266,7 +267,7 @@ async function bulkAdd(host) {
         state.questions.set(q.id, q); out.push(q);
       } catch (e) { errs.push(files[i].name + ': ' + e.message); }
     }
-    await saveQuestions(out);
+    await saveQuestions(out); say('soru', out.length);
   } finally { pg.close(); }
   toast(`${out.length} soru eklendi.`);
   if (errs.length) await alertDlg('Bazı dosyalar eklenemedi:\n' + errs.join('\n'));

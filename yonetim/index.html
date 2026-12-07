@@ -4,6 +4,11 @@
 <title>selfdeneme · Satış yönetimi</title>
 <link rel="stylesheet" href="../css/app.css">
 <style>
+.huni{display:grid;grid-template-columns:200px 1fr 70px;gap:6px 12px;align-items:center;font-size:14px}
+.huni .bar{max-width:100%;height:18px;background:#c9406a;border-radius:4px;min-width:2px}.huni .n{text-align:right;font-weight:700}
+.gunluk{display:flex;align-items:flex-end;gap:2px;height:120px;border-bottom:1px solid #ddd;margin:8px 0 4px}
+.gunluk div{flex:1;background:#c9406a;opacity:.75;border-radius:2px 2px 0 0;min-height:1px}
+.ust{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin-top:14px}
 body{display:block;background:var(--bg,#faf6f7)} .wrap{max-width:1180px;margin:0 auto;padding:28px 20px}
 .tbl td,.tbl th{white-space:nowrap} .tbl td.w{white-space:normal;max-width:260px}
 .st-odendi{color:#1f7a3f;font-weight:700}.st-bekliyor{color:#a15c00;font-weight:700}.st-iptal{color:#888}
@@ -15,6 +20,10 @@ body{display:block;background:var(--bg,#faf6f7)} .wrap{max-width:1180px;margin:0
   <label class="fld"><span>Sunucu</span><input id="api" value="https://api.selfdeneme.com"></label>
   <label class="fld"><span>Yönetim anahtarı (YONETIM_ANAHTARI)</span><input id="key" type="password"></label>
 </div><div class="row gap" style="margin-top:10px"><button class="btn primary" id="load">Siparişleri getir</button><label class="check"><input type="checkbox" id="onlyWait" checked> Yalnızca bekleyenler</label></div></section>
+<section class="card" style="margin-top:16px"><h3>Kullanım</h3>
+<p class="small muted" style="margin-top:0">Anonim sayaçlar: tarayıcı başına günlük işlem sayıları. Kullanıcılar Ayarlar'dan kapatabildiği için gerçek sayılar biraz daha yüksektir. Bugünün sayıları ertesi gün açılışta gelir.</p>
+<div class="row gap"><select id="ug" style="width:auto"><option value="7">Son 7 gün</option><option value="30" selected>Son 30 gün</option><option value="90">Son 90 gün</option></select><button class="btn" id="uload">Kullanımı getir</button></div>
+<div id="usage" style="margin-top:12px"></div></section>
 <section class="card" style="margin-top:16px"><h3>Siparişler</h3><div id="list" class="tbl-box"><p class="muted">Henüz yüklenmedi.</p></div></section>
 <section class="card" style="margin-top:16px"><h3>Elle lisans üret</h3>
 <p class="small muted">Siparişsiz lisans: kampanya, okul anlaşması, deneme uzatma gibi durumlar için.</p>
@@ -48,6 +57,30 @@ async function load() {
       <td><button class="btn sm" data-det="${esc(r.id)}">Ayrıntı</button>${r.d === 'bekliyor' ? ` <button class="btn sm primary" data-pay="${esc(r.id)}">Ödendi</button> <button class="btn sm" data-cancel="${esc(r.id)}">İptal</button>` : ''}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">Sipariş yok.</p>';
   } catch (e) { $('#list').innerHTML = `<p style="color:#b42318">${esc(e.message)}</p>`; }
 }
+const OLAY = { acilis: 'Açılış', soru: 'Kesilen/eklenen soru', odev: 'Ödev', deneme: 'Deneme', optik: 'Optik okuma', online: 'Online yayın', karne: 'Karne', sinir: 'Sınıra takılma', lisans_sayfa: 'Lisans sayfası', siparis: 'Sipariş', ornek: 'Örnek veri' };
+const TUR = { deneme: 'Deneme süresinde', lisans: 'Lisanslı', ucretsiz: 'Ücretsiz (≤30)', bitti: 'Lisansı bitmiş', '?': 'Bilinmiyor' };
+const nf = v => Number(v || 0).toLocaleString('tr-TR');
+async function usage() {
+  $('#usage').innerHTML = '<p class="muted">Yükleniyor…</p>';
+  try {
+    const d = await call('/lisans/yonetim/kullanim?gun=' + $('#ug').value);
+    const h = d.huni, mx = Math.max(1, ...Object.values(h));
+    const huni = [['Aktif kullanıcı', h.aktif], ['Yeni kullanıcı', h.yeni], ['Üreten (ödev/deneme/optik)', h.ureten], ['30 öğrenci üstü', h.sinirUstu], ['Lisans sayfasına bakan', h.lisansSayfa], ['Sipariş', h.siparis], ['Ödenen sipariş', h.odendi]];
+    const gmx = Math.max(1, ...d.gunler.map(g => g.aktif));
+    const tbl = (o, lab) => `<table class="tbl"><tbody>${Object.entries(o).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<tr><td>${esc(lab ? (lab[k] || k) : k)}</td><td class="num">${nf(v)}</td></tr>`).join('') || '<tr><td class="muted">Veri yok</td></tr>'}</tbody></table>`;
+    $('#usage').innerHTML = `
+      <div class="huni">${huni.map(([l, n]) => `<span>${l}</span><div><div class="bar" style="width:${(n / mx * 100).toFixed(1)}%"></div></div><span class="n">${nf(n)}</span>`).join('')}</div>
+      <p class="small muted" style="margin:6px 0 0">Üreten / aktif: <b>${h.aktif ? Math.round(h.ureten / h.aktif * 100) : 0}%</b> · Sipariş / lisans sayfası: <b>${h.lisansSayfa ? Math.round(h.siparis / h.lisansSayfa * 100) : 0}%</b></p>
+      <h4 style="margin:18px 0 0">Günlük aktif kullanıcı</h4>
+      <div class="gunluk">${d.gunler.map(g => `<div title="${g.g}: ${g.aktif} aktif, ${g.yeni} yeni" style="height:${(g.aktif / gmx * 100).toFixed(1)}%"></div>`).join('')}</div>
+      <div class="row small muted" style="justify-content:space-between"><span>${d.gunler[0].g}</span><span>en yüksek ${nf(gmx)}</span><span>${d.gunler.at(-1).g}</span></div>
+      <div class="ust">
+        <div><h4 style="margin:0 0 6px">İşlemler</h4><table class="tbl"><thead><tr><th>İşlem</th><th class="num">Toplam</th><th class="num">Kullanıcı</th></tr></thead><tbody>${Object.keys(OLAY).map(k => `<tr><td>${OLAY[k]}</td><td class="num">${nf(d.toplam[k])}</td><td class="num">${nf(d.kullananlar[k])}</td></tr>`).join('')}</tbody></table></div>
+        <div><h4 style="margin:0 0 6px">Kullanım türü</h4>${tbl(d.tur, TUR)}<h4 style="margin:14px 0 6px">Öğrenci sayısı</h4>${tbl(d.aralik)}</div>
+      </div>`;
+  } catch (e) { $('#usage').innerHTML = `<p style="color:#b42318">${esc(e.message)}</p>`; }
+}
+$('#uload').onclick = usage; $('#ug').onchange = usage;
 $('#load').onclick = load; $('#onlyWait').onchange = load;
 $('#list').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;

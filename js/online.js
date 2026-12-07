@@ -1,5 +1,6 @@
 // Online sınav (öğretmen tarafı): yayınlama, yönetim ve sonuçları sınava aktarma
 import { state, saveDoc, saveExam, saveStudents, getStudent, markSeen, subeList } from './db.js';
+import { say } from './olcum.js';
 import { assertWithinLimit } from './license.js';
 import { API_DEFAULT, SOLVE_PATH } from './config.js';
 import { api, packPackage, upload, solveUrl, maskName, cleanBase, ApiError } from './onlinepkg.js';
@@ -141,7 +142,7 @@ async function doPublish(d, opt) {
     pg.set(0.55, `Sorular yükleniyor (${(pkg.length / 1048576).toFixed(1)} MB)`);
     await upload(`${base}/e/${created.id}/pkg`, pkg, created.token, f => pg.set(0.55 + 0.43 * f, `Sorular yükleniyor (${Math.round(f * 100)}%)`));
     d.online = { id: created.id, token: created.token, api: base, opensAt: created.opensAt, closesAt: created.closesAt, sure: opt.sure, sonuc: opt.sonuc, liste: opt.students ? opt.students.length : 0, puanlama, created: Date.now(), examId: null };
-    await saveDoc(d);
+    await saveDoc(d); say('online');
     pg.close();
     toast('Sınav yayınlandı.');
   } catch (e) {

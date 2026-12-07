@@ -3,6 +3,7 @@ import { $, esc } from './util.js';
 import { bus } from './app.js';
 import { alertDlg } from './ui.js';
 import { initLicense, status as lisansDurum } from './license.js';
+import { olcumBaslat, setOlcumBilgi, say } from './olcum.js';
 
 const ICON = {
   panel: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
@@ -56,6 +57,7 @@ async function route() {
   const id = (location.hash || '#panel').slice(1).split('?')[0] || 'panel';
   const r = ROUTES.find(x => x.id === id) || ROUTES[0];
   renderNav(r.id); renderFoot();
+  if (r.id === 'lisans') say('lisans_sayfa');
   $('#side').classList.remove('open');
   const main = $('#main');
   const token = ++renderToken;
@@ -93,5 +95,14 @@ window.addEventListener('unhandledrejection', e => { console.error(e.reason); })
     $('#main').before(b);
     b.style.margin = '12px clamp(16px,3.2vw,44px) 0';
   }
+  setOlcumBilgi(olcumBilgi);
   route();
+  olcumBaslat();
 })();
+
+function olcumBilgi() {
+  const st = lisansDurum();
+  const n = st.count;
+  const o = n === 0 ? '0' : n <= 30 ? '1-30' : n <= 50 ? '31-50' : n <= 100 ? '51-100' : n <= 200 ? '101-200' : n <= 500 ? '201-500' : n <= 1000 ? '501-1000' : '1000+';
+  return { m: st.mode, o, p: st.lisans ? st.lisans.p || 0 : 0 };
+}

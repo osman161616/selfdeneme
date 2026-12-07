@@ -1,6 +1,7 @@
 // Lisans: ilk 90 gün sınırsız deneme, sonra 30 öğrenciye kadar ücretsiz; daha fazlası için yıllık lisans.
 // Lisans anahtarı sunucunun gizli anahtarıyla imzalanır; burada açık anahtarla, internete bağlanmadan doğrulanır.
 import { state, setStudentGate, getMetaRec, putMetaRec } from './db.js';
+import { say } from './olcum.js';
 import { normNo } from './util.js';
 import { DENEME_GUN, UCRETSIZ_OGRENCI, PLANLAR, LISANS_ACIK_ANAHTAR } from './config.js';
 
@@ -9,7 +10,7 @@ const LS = 'sd-lisans';
 export const lic = { ilk: 0, token: '', data: null };
 
 export class LisansHatasi extends Error {
-  constructor(msg, gerek) { super(msg); this.lisans = true; this.gerek = gerek; }
+  constructor(msg, gerek) { super(msg); this.lisans = true; this.gerek = gerek; say('sinir'); }
 }
 
 function b64uToBytes(s) {
