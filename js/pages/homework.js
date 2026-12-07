@@ -435,7 +435,7 @@ function renderAuto(main, host) {
     const ok = plans.filter(p => p.sel.picked.length);
     if (!ok.length) { await alertDlg('Hiçbir öğrenci için soru seçilemedi.'); return; }
     const pg = progress('Kişisel ödevler hazırlanıyor');
-    const pdfs = [], keys = [], zipE = [], ozet = [['Numara', 'Ad soyad', 'Şube', 'Ders', 'Konu', 'Doğru oranı', 'Seviye', 'Hedef zorluk', 'Soru']];
+    const pdfs = [], keys = [], zipE = [], ozet = [['Numara', 'Ad soyad', 'Şube', 'Ders', 'Konu', 'Doğru oranı', 'Zorluk seviyesi', 'Hedef zorluk', 'Soru']];
     try {
       for (let i = 0; i < ok.length; i++) {
         const p = ok[i]; const lbl = stuLabel(p.no); const s = state.students.get(p.no);

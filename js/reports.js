@@ -29,7 +29,7 @@ export function seenCounts(no) {
 }
 
 export const KARNE_OPTS = [
-  ['puan', 'Puan ve sıralamalar'], ['ders', 'Ders sonuçları tablosu'], ['seviye', 'Ders seviye analizi'],
+  ['puan', 'Puan ve sıralamalar'], ['ders', 'Ders sonuçları tablosu'], ['seviye', 'Ders zorluk seviyesi analizi'],
   ['soru', 'Soru soru cevaplar'], ['konu', 'Konu analizi'], ['madde', 'Sınavın en zor soruları (madde analizi)'],
 ];
 
@@ -66,10 +66,10 @@ async function denemeKarnesiOne(exam, ev, no, opts) {
     );
   }
   if (opts.seviye) {
-    await doc.heading('Ders seviye analizi', '1 geliştirilmeli … 5 çok iyi');
+    await doc.heading('Ders zorluk seviyesi analizi', '1 geliştirilmeli … 5 çok iyi');
     const seen = seenCounts(no);
     const rows = ev.dersler.map(d => { const items = o.items.filter(it => it.grup === d); const sv = seviyeHesapla(items); const s = o.ders[d]; return [d, fmtNum(sv, 2), pct(dogruOrani(s.D, s.Y, s.B)), seviyeToStr(sv), seen[d] || 0, sv]; });
-    await doc.table([{ label: 'Ders', w: 60 }, { label: 'Seviye', w: 22, align: 'right' }, { label: 'Doğru oranı', w: 28, align: 'right' }, { label: 'Durum', w: 40 }, { label: 'Ödevde çözülen', w: 36, align: 'right' }], rows.map(r => r.slice(0, 5)), { style: (ri, ci) => ci === 3 ? { fill: LVFILL(rows[ri][5]) } : null });
+    await doc.table([{ label: 'Ders', w: 56 }, { label: 'Zorluk seviyesi', w: 26, align: 'right' }, { label: 'Doğru oranı', w: 28, align: 'right' }, { label: 'Durum', w: 40 }, { label: 'Ödevde çözülen', w: 36, align: 'right' }], rows.map(r => r.slice(0, 5)), { style: (ri, ci) => ci === 3 ? { fill: LVFILL(rows[ri][5]) } : null });
   }
   if (opts.soru) {
     await doc.heading('Soru soru cevaplar', 'yeşil doğru · kırmızı yanlış · gri boş');
@@ -90,7 +90,7 @@ async function denemeKarnesiOne(exam, ev, no, opts) {
     await doc.heading('Konu analizi');
     const seen = seenCounts(no);
     const g = [...statsBy(o.items.filter(it => it.durum !== 'X'), it => it.ders + '\u0000' + it.konu).values()].sort((a, b) => dersIndex(a.ders) - dersIndex(b.ders) || cmpTr(a.ders, b.ders) || a.oran - b.oran);
-    await doc.table([{ label: 'Konu', w: 64 }, { label: 'Ders', w: 30 }, { label: 'Soru', w: 12, align: 'right' }, { label: 'D', w: 9, align: 'right' }, { label: 'Y', w: 9, align: 'right' }, { label: 'B', w: 9, align: 'right' }, { label: 'Doğru oranı', w: 22, align: 'right' }, { label: 'Seviye', w: 16, align: 'right' }, { label: 'Ödev', w: 14, align: 'right' }],
+    await doc.table([{ label: 'Konu', w: 58 }, { label: 'Ders', w: 30 }, { label: 'Soru', w: 12, align: 'right' }, { label: 'D', w: 9, align: 'right' }, { label: 'Y', w: 9, align: 'right' }, { label: 'B', w: 9, align: 'right' }, { label: 'Doğru oranı', w: 22, align: 'right' }, { label: 'Zorluk seviyesi', w: 22, align: 'right' }, { label: 'Ödev', w: 14, align: 'right' }],
       g.map(x => [x.konu, x.ders, x.soru, x.D, x.Y, x.B, pct(x.oran), fmtNum(x.seviye, 2), seen[x.ders + '\u0000' + x.konu] || 0]),
       { size: 8, rowH: 5.6, style: (ri, ci) => ci === 7 ? { fill: LVFILL(g[ri].seviye) } : null });
   }
@@ -149,28 +149,28 @@ export async function genelKarne(scope, exams) {
     { label: 'Sınav', value: String(rows.length) },
     { label: 'Cevaplanan soru', value: fmtNum(items.length, 0) },
     { label: 'Doğru oranı', value: pct(all.oran) },
-    { label: 'Genel seviye', value: `${fmtNum(all.seviye, 2)} · ${seviyeToStr(all.seviye)}` },
+    { label: 'Genel zorluk seviyesi', value: `${fmtNum(all.seviye, 2)} · ${seviyeToStr(all.seviye)}` },
   ]);
   if (pts.length > 1) { await doc.heading(scope.tip === 'ogrenci' ? 'Puan gidişatı' : 'Ortalama puan gidişatı'); await doc.lineChart(pts.slice(-12)); }
   await doc.heading('Sınavlar');
   await doc.table([{ label: 'Sınav', w: 62 }, { label: 'Tarih', w: 22 }, { label: scope.tip === 'ogrenci' ? 'Puan' : 'Ort. puan', w: 22, align: 'right' }, { label: scope.tip === 'ogrenci' ? 'Net' : 'Ort. net', w: 20, align: 'right' }, { label: scope.tip === 'ogrenci' ? 'Kurum sırası' : 'Katılım', w: 28, align: 'right' }, { label: 'Kurum ort.', w: 22, align: 'right' }], rows);
   // Dersler
-  await doc.heading('Ders seviyeleri', '1 geliştirilmeli … 5 çok iyi');
+  await doc.heading('Ders zorluk seviyeleri', '1 geliştirilmeli … 5 çok iyi');
   const seen = scope.tip === 'ogrenci' ? seenCounts(scope.deger) : {};
   const dg = [...statsBy(items, it => it.ders).values()].sort((a, b) => dersIndex(a.ders) - dersIndex(b.ders) || cmpTr(a.ders, b.ders));
-  await doc.table([{ label: 'Ders', w: 56 }, { label: 'Soru', w: 16, align: 'right' }, { label: 'Doğru oranı', w: 26, align: 'right' }, { label: 'Seviye', w: 18, align: 'right' }, { label: 'Durum', w: 36 }, { label: scope.tip === 'ogrenci' ? 'Ödevde çözülen' : '', w: 34, align: 'right' }],
+  await doc.table([{ label: 'Ders', w: 50 }, { label: 'Soru', w: 16, align: 'right' }, { label: 'Doğru oranı', w: 26, align: 'right' }, { label: 'Zorluk seviyesi', w: 24, align: 'right' }, { label: 'Durum', w: 36 }, { label: scope.tip === 'ogrenci' ? 'Ödevde çözülen' : '', w: 34, align: 'right' }],
     dg.map(g => [g.ders, g.soru, pct(g.oran), fmtNum(g.seviye, 2), seviyeToStr(g.seviye), scope.tip === 'ogrenci' ? (seen[g.ders] || 0) : '']), { style: (ri, ci) => ci === 4 ? { fill: LVFILL(dg[ri].seviye) } : null });
   await doc.bars(dg.map(g => ({ label: g.ders, frac: g.oran, text: pct(g.oran), color: SEVIYERENK(g.seviye) })));
   // Öncelikli konular
   const kg = [...statsBy(items, it => it.ders + '\u0000' + it.konu).values()];
   const pri = kg.filter(g => g.soru >= 2).sort((a, b) => a.oran - b.oran || a.seviye - b.seviye).slice(0, 8);
   if (pri.length) {
-    await doc.heading('Öncelikli çalışılacak konular', 'kırmızı %40 altı · turuncu %40–60 · yeşil %60 ve üstü');
+    await doc.heading('Öncelikli çalışılacak konular', 'en düşük doğru oranı');
     await doc.bars(pri.map(g => ({ label: `${g.konu} (${g.ders.slice(0, 3)})`, frac: g.oran, text: pct(g.oran), color: ORANRENK(g.oran) })));
   }
   await doc.heading('Konu analizi');
   const ks = kg.sort((a, b) => dersIndex(a.ders) - dersIndex(b.ders) || cmpTr(a.ders, b.ders) || a.oran - b.oran);
-  await doc.table([{ label: 'Konu', w: 70 }, { label: 'Ders', w: 32 }, { label: 'Soru', w: 14, align: 'right' }, { label: 'D', w: 10, align: 'right' }, { label: 'Y', w: 10, align: 'right' }, { label: 'B', w: 10, align: 'right' }, { label: 'Doğru oranı', w: 22, align: 'right' }, { label: 'Seviye', w: 18, align: 'right' }],
+  await doc.table([{ label: 'Konu', w: 64 }, { label: 'Ders', w: 32 }, { label: 'Soru', w: 14, align: 'right' }, { label: 'D', w: 10, align: 'right' }, { label: 'Y', w: 10, align: 'right' }, { label: 'B', w: 10, align: 'right' }, { label: 'Doğru oranı', w: 22, align: 'right' }, { label: 'Zorluk seviyesi', w: 24, align: 'right' }],
     ks.map(g => [g.konu, g.ders, g.soru, g.D, g.Y, g.B, pct(g.oran), fmtNum(g.seviye, 2)]), { size: 8, rowH: 5.6, style: (ri, ci) => ci === 7 ? { fill: LVFILL(ks[ri].seviye) } : null });
   return await doc.finish();
 }

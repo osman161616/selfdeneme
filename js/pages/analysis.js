@@ -119,7 +119,7 @@ function tabOzet(tab, exams, items, sc) {
     <div class="card"><h3>${sc.tip === 'ogrenci' ? 'Puan' : 'Ortalama puan'} gidişatı</h3>${trendSvg(pts)}</div>
     <div class="card"><h3>Derslere göre doğru oranı</h3>${dg.map(g => `<div style="margin:9px 0"><div class="row between small"><span>${esc(g.ders)}</span><span><b>${fmtPct(g.oran)}</b> · seviye ${fmtNum(g.seviye, 2)}</span></div><div class="bar" style="margin:4px 0"><i style="width:${Math.round(g.oran * 100)}%"></i></div></div>`).join('')}</div>
   </div>
-  <div class="card" style="margin-top:16px"><h3>Öncelikli konular</h3>${kg.length ? `<div class="scroll"><table class="tbl"><thead><tr><th>Konu</th><th>Ders</th><th class="num">Soru</th><th class="num">Doğru oranı</th><th class="num">Seviye</th></tr></thead><tbody>${kg.map(g => `<tr class="${seviyeClass(g.seviye)}"><td>${esc(g.konu)}</td><td>${esc(g.ders)}</td><td class="num">${g.soru}</td><td class="num">${fmtPct(g.oran)}</td><td class="num">${fmtNum(g.seviye, 2)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted small">En az iki sorusu olan konu yok.</p>'}</div>`;
+  <div class="card" style="margin-top:16px"><h3>Öncelikli konular</h3>${kg.length ? `<div class="scroll"><table class="tbl"><thead><tr><th>Konu</th><th>Ders</th><th class="num">Soru</th><th class="num">Doğru oranı</th><th class="num">Zorluk seviyesi</th></tr></thead><tbody>${kg.map(g => `<tr class="${seviyeClass(g.seviye)}"><td>${esc(g.konu)}</td><td>${esc(g.ders)}</td><td class="num">${g.soru}</td><td class="num">${fmtPct(g.oran)}</td><td class="num">${fmtNum(g.seviye, 2)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted small">En az iki sorusu olan konu yok.</p>'}</div>`;
   if (pts.length > 1) drawTrend(tab.querySelector('#trend'), pts);
 }
 
@@ -131,7 +131,7 @@ function tabLevels(tab, items, by) {
     { key: 'ders', label: 'Ders', sortVal: r => dersIndex(r.ders) * 1000 + 0 },
     ...(by === 'konu' ? [{ key: 'konu', label: 'Konu' }] : []),
     { key: 'soru', label: 'Soru', num: true }, { key: 'D', label: 'D', num: true }, { key: 'Y', label: 'Y', num: true }, { key: 'B', label: 'B', num: true },
-    { key: 'oran', label: 'Doğru oranı', num: true, fmt: v => fmtPct(v) }, { key: 'seviye', label: 'Seviye', num: true, fmt: v => fmtNum(v, 2) }, { key: 'durum', label: 'Durum', sortVal: r => r.seviye },
+    { key: 'oran', label: 'Doğru oranı', num: true, fmt: v => fmtPct(v) }, { key: 'seviye', label: 'Zorluk seviyesi', num: true, fmt: v => fmtNum(v, 2) }, { key: 'durum', label: 'Durum', sortVal: r => r.seviye },
   ], rows, { sortKey: by === 'konu' ? 'oran' : 'ders', rowCls: r => seviyeClass(r.seviye) });
 }
 
