@@ -1,0 +1,10 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "com.selfdeneme.app",
+    "sha256_cert_fingerprints": [
+      "2C:CA:0F:F3:9C:82:1B:CE:28:50:DC:0D:19:97:44:7B:DB:19:FD:FE:1B:47:38:35:BE:92:78:B2:35:82:AE:C0"
+    ]
+  }
+}]
