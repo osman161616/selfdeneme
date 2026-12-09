@@ -1,0 +1,96 @@
+{
+  "id": "./",
+  "name": "selfdeneme · Ödev ve Deneme",
+  "short_name": "selfdeneme",
+  "description": "Kendi soru bankanızdan ödev ve deneme hazırlayın, optik formları telefonla okuyun, öğrenci seviyelerini analiz edin.",
+  "lang": "tr",
+  "dir": "ltr",
+  "start_url": "./#panel",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f7f5f6",
+  "theme_color": "#c8264f",
+  "categories": [
+    "education",
+    "productivity"
+  ],
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Fotoğrafla soru ekle",
+      "short_name": "Soru ekle",
+      "url": "./#foto",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Optik oku",
+      "short_name": "Optik",
+      "url": "./#sinavlar",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Ödev ve deneme hazırla",
+      "short_name": "Hazırla",
+      "url": "./#hazirla",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
+  ],
+  "share_target": {
+    "action": "./paylas",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "files": [
+        {
+          "name": "foto",
+          "accept": [
+            "image/*"
+          ]
+        }
+      ]
+    }
+  }
+}

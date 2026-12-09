@@ -7,6 +7,7 @@ import { LISE_DERSLER, ORTAOKUL_DERSLER } from '../sinavlar.js';
 import { attachKeyOcr } from '../keyocrui.js';
 import { loadPdfJs, imageFileToCanvas } from '../omr.js';
 import { newQuestion } from '../importers.js';
+import { compactImage } from '../pngenc.js';
 
 const S = {
   sources: [],     // [{type:'pdf', doc, name, pages} | {type:'img', file, name}]
@@ -25,7 +26,7 @@ export async function render(host) {
   if (!S.ders) S.ders = state.settings.dersSirasi[0] || '';
   host.innerHTML = `
   <div class="page-head"><div><h1>Soru Kırp</h1><p>Bir test kitabının PDF'ini, kendi hazırladığınız sayfaları ya da telefon fotoğrafını açın; her sorunun etrafına bir dikdörtgen çizip ders, konu, zorluk ve cevabını seçin.</p></div>
-    <div class="row gap"><button class="btn" id="c-open-img">Görsel aç</button><button class="btn primary" id="c-open-pdf">PDF aç</button></div></div>
+    <div class="row gap"><a class="btn" href="#foto">Fotoğraf çek</a><button class="btn" id="c-open-img">Görsel aç</button><button class="btn primary" id="c-open-pdf">PDF aç</button></div></div>
   <div id="c-body"></div>`;
   $('#c-open-pdf', host).addEventListener('click', guard(() => openFiles(host, 'application/pdf,.pdf')));
   $('#c-open-img', host).addEventListener('click', guard(() => openFiles(host, 'image/*')));
@@ -231,7 +232,7 @@ async function saveSel(host) {
   if (!S.sel) return;
   if (!S.ders || !S.konu) { toast('Ders ve konu girin.', 'err'); ($('#c-k', body).value ? $('#c-d', body) : $('#c-k', body)).focus(); return; }
   const c = selCanvas();
-  const blob = await canvasToBlob(c, 'image/png');
+  const blob = await compactImage(c);
   const p = S.pages[S.cur];
   const base = p.src.name.replace(/\.[^.]+$/, '').slice(0, 30);
   const mmw = p.src.type === 'pdf' && p.ptW ? +(c.width * (p.ptW / S.canvas.width) * 25.4 / 72).toFixed(2) : undefined;
@@ -330,7 +331,7 @@ async function runAuto(host, src) {
     const finish = async (q, cv) => {
       for (const part of q.cont || []) { const pc = contC.get(part); if (pc) cv = stackStem(cv, pc, Math.round(3 * scale)); }
       if (q.stem >= 0 && stemC.has(q.stem)) cv = stackStem(stemC.get(q.stem), cv, Math.round(8 * scale));
-      const blob = await canvasToBlob(cv, 'image/png');
+      const blob = await compactImage(cv);
       crops.set(q, { blob, w: cv.width, h: cv.height, mmw: +(cv.width / scale * 25.4 / 72).toFixed(2) });
     };
     const allPages = [...new Set([...byPage.keys(), ...stems.map(st => st.page), ...conts.map(x => x.part.page)])].sort((a, b) => a - b);

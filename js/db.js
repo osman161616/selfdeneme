@@ -110,20 +110,57 @@ export async function initDB() {
 }
 
 // ---------- Genel yazma ----------
+// Senkronizasyon kancası (sync.js kurar): yerel her yazma/silme bildirilir.
+const KEYPATH = { questions: 'id', students: 'no', exams: 'id', docs: 'id', meta: 'key' };
+let writeHook = null;
+export function setWriteHook(fn) { writeHook = fn; }
+function notify(store, keys, deleted) {
+  if (!writeHook || !keys.length) return;
+  try { writeHook(store, keys, deleted); } catch (e) { console.warn('senkron kancası', e); }
+}
 async function putMany(store, items) {
   if (!items.length) return;
   await tx(store, 'readwrite', s => { if (s) for (const it of items) s.put(it); });
+  notify(store, items.map(it => it[KEYPATH[store]]), false);
 }
 async function delMany(store, keys) {
   if (!keys.length) return;
   await tx(store, 'readwrite', s => { if (s) for (const k of keys) s.delete(k); });
+  notify(store, keys, true);
 }
-async function clearStore(store) { await tx(store, 'readwrite', s => { if (s) s.clear(); }); }
+async function allKeys(store) {
+  if (!db) return [];
+  return await new Promise(res => { try { const r = db.transaction(store, 'readonly').objectStore(store).getAllKeys(); r.onsuccess = () => res(r.result || []); r.onerror = () => res([]); } catch { res([]); } });
+}
+async function clearStore(store) {
+  const keys = writeHook ? await allKeys(store) : [];
+  await tx(store, 'readwrite', s => { if (s) s.clear(); });
+  notify(store, keys, true);
+}
+
+/** Senkronizasyondan gelen kayıtları yaz (kanca çağrılmaz). puts: değerler, dels: anahtarlar */
+export async function applyRemote(store, puts, dels) {
+  if (!puts.length && !dels.length) return;
+  await tx(store, 'readwrite', s => { if (s) { for (const it of puts) s.put(it); for (const k of dels) s.delete(k); } });
+  const map = { questions: state.questions, students: state.students, exams: state.exams, docs: state.docs }[store];
+  if (map) {
+    for (const it of puts) map.set(it[KEYPATH[store]], it);
+    for (const k of dels) map.delete(k);
+    if (store === 'students') state.stuVer++;
+  }
+}
+/** Bir deponun tüm kayıtları (senkronizasyonun ilk eşitlemesi için) */
+export async function readAll(store) { return await getAll(store); }
+export async function readOne(store, key) {
+  if (!db) return null;
+  return await new Promise(res => { try { const r = db.transaction(store, 'readonly').objectStore(store).get(key); r.onsuccess = () => res(r.result || null); r.onerror = () => res(null); } catch { res(null); } });
+}
+export { STORES, KEYPATH };
 
 // ---------- Meta (lisans gibi ayarlardan ayrı kayıtlar) ----------
 export async function getMetaRec(key) {
-  if (!db) return null;
-  return await new Promise(res => { try { const r = db.transaction('meta', 'readonly').objectStore('meta').get(key); r.onsuccess = () => res(r.result ? r.result.value : null); r.onerror = () => res(null); } catch { res(null); } });
+  const r = await readOne('meta', key);
+  return r ? r.value : null;
 }
 export async function putMetaRec(key, value) { await putMany('meta', [{ key, value }]); }
 
@@ -241,10 +278,13 @@ export async function deleteDoc(id) { state.docs.delete(id); await delMany('docs
 // ---------- Toplu ----------
 export async function wipeAll() {
   const lis = await getMetaRec('lisans'); // lisans ve deneme başlangıcı tüm verilerin silinmesinden etkilenmez
+  const sen = await readOne('meta', 'senkron'); // senkronizasyon hesabı da korunur
   for (const s of STORES) await clearStore(s);
   if (lis) await putMetaRec('lisans', lis);
+  if (sen) await tx('meta', 'readwrite', s => { if (s) s.put(sen); });
   state.questions.clear(); state.students.clear(); state.exams.clear(); state.docs.clear();
   state.settings = { ...DEFAULT_SETTINGS };
+  state.stuVer++;
 }
 
 export async function removeSample() {

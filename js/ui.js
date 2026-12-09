@@ -77,7 +77,7 @@ export function progress(title = 'İşleniyor…') {
   document.body.appendChild(back);
   const bar = back.querySelector('.bar i'), msg = back.querySelector('.pg-msg');
   return {
-    set(frac, text) { bar.style.width = Math.round(Math.max(0, Math.min(1, frac)) * 100) + '%'; if (text !== undefined) msg.textContent = text; },
+    set(frac, text) { if (frac == null) bar.parentElement.classList.add('ind'); else { bar.parentElement.classList.remove('ind'); bar.style.width = Math.round(Math.max(0, Math.min(1, frac)) * 100) + '%'; } if (text !== undefined) msg.textContent = text; },
     close() { back.remove(); },
   };
 }

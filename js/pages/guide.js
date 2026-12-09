@@ -4,13 +4,13 @@ export async function render(host) {
   host.innerHTML = `<article class="guide">
   <div class="page-head"><div><h1>Rehber</h1><p>selfdeneme ile soru bankanızı kurmaktan karneyi yazdırmaya kadar her adım. İlk kez kullanıyorsanız baştan sona bir kez okumanız yeterli; sonra ihtiyaç duyduğunuz bölüme dönebilirsiniz.</p></div></div>
   <nav class="toc scroll" aria-label="Bölümler">
-    <a href="#g-genel">Nasıl çalışır</a><a href="#g-banka">Soru bankası</a><a href="#g-kirp">Soru kırpma</a><a href="#g-toplu">Toplu yükleme</a><a href="#g-eski">Eski programdan geçiş</a><a href="#g-ogr">Öğrenciler</a><a href="#g-odev">Ödev</a><a href="#g-deneme">Deneme ve optik form</a><a href="#g-online">Online çözdürme</a><a href="#g-sinav">LGS ve YKS denemeleri</a><a href="#g-puan">Puan hesabı</a><a href="#g-okut">Formları okutma</a><a href="#g-analiz">Analiz ve karne</a><a href="#g-yedek">Yedek</a><a href="#g-lisans">Lisans ve ücretler</a><a href="#g-sss">Sorunlar</a>
+    <a href="#g-genel">Nasıl çalışır</a><a href="#g-banka">Soru bankası</a><a href="#g-kirp">Soru kırpma</a><a href="#g-toplu">Toplu yükleme</a><a href="#g-eski">Eski programdan geçiş</a><a href="#g-ogr">Öğrenciler</a><a href="#g-odev">Ödev</a><a href="#g-deneme">Deneme ve optik form</a><a href="#g-online">Online çözdürme</a><a href="#g-sinav">LGS ve YKS denemeleri</a><a href="#g-puan">Puan hesabı</a><a href="#g-okut">Formları okutma</a><a href="#g-analiz">Analiz ve karne</a><a href="#g-yedek">Yedek</a><a href="#g-senkron">Telefon ve senkron</a><a href="#g-lisans">Lisans ve ücretler</a><a href="#g-sss">Sorunlar</a>
   </nav>
 
   <h2 id="g-genel">Nasıl çalışır?</h2>
-  <p>selfdeneme kendi kendinize deneme ve ödev oluşturabileceğiniz bir platformdur: <b>bütün sorularınız, öğrenci listeniz ve sınav sonuçlarınız yalnızca kullandığınız tarayıcıda saklanır</b>. Hiçbir sunucuya yüklenmez, üyelik gerekmez. Bu yüzden:</p>
+  <p>selfdeneme kendi kendinize deneme ve ödev oluşturabileceğiniz bir platformdur: <b>bütün sorularınız, öğrenci listeniz ve sınav sonuçlarınız kullandığınız cihazda saklanır</b>. Üyelik gerekmez. Bu yüzden:</p>
   <ul><li>Öğrenci bilgileri kurumunuzdan çıkmaz; kişisel verilerle ilgili ek bir yük oluşmaz.</li>
-  <li>Verileriniz o bilgisayardaki o tarayıcıya bağlıdır. Başka bilgisayarda çalışmak ya da tarayıcı verilerini temizlemek istediğinizde <a href="#g-yedek">yedek dosyası</a> kullanırsınız.</li></ul>
+  <li>Verileriniz o cihazdaki tarayıcıya (ya da Android uygulamasına) bağlıdır. Bilgisayarla telefon arasında çalışmak için <a href="#g-senkron">şifreli senkronizasyonu</a> açabilir, cihaz değiştirirken <a href="#g-yedek">yedek dosyası</a> kullanabilirsiniz.</li></ul>
   <p>Önerilen tarayıcılar: <b>Google Chrome</b> ya da <b>Microsoft Edge</b> (güncel sürüm). Firefox ve Safari de çalışır.</p>
   <p>Genel akış şöyledir:</p>
   <ol><li>Soru bankasını kurarsınız (sorular ders › konu › zorluk düzeninde).</li><li>Öğrencileri eklersiniz.</li><li>Ödev ya da deneme hazırlarsınız; program öğrencinin daha önce görmediği soruları seçer.</li><li>Denemede optik formları yazdırır, sınavdan sonra tarar ya da fotoğraflarsınız.</li><li>Sonuçlardan karne, sıralı liste ve seviye analizi alırsınız; zayıf konulara göre yeni ödev hazırlarsınız.</li></ol>
@@ -165,6 +165,16 @@ export async function render(host) {
   <p><a href="#ayarlar">Ayarlar ve Yedek › Yedek al</a> tüm soruları (görselleriyle), öğrencileri, sınavları ve ayarları tek bir <code>.zip</code> dosyasına koyar. Haftada bir yedek almanızı ve dosyayı USB bellekte ya da bulut klasörünüzde saklamanızı öneririz.</p>
   <p>Yeni bilgisayarda siteyi açın, <b>Yedekten geri yükle › Değiştir</b> deyin; kaldığınız yerden devam edersiniz. İki öğretmen aynı soru bankasını kullanacaksa biri yedek alıp diğeri <b>Birleştir</b> ile yükleyebilir.</p>
   <div class="tip">Tarayıcınızın "geçmişi temizle" ayarında <b>çerezler ve site verileri</b> seçiliyse selfdeneme verileri de silinir. Temizlemeden önce yedek alın.</div>
+
+  <h2 id="g-senkron">Android uygulaması, fotoğrafla soru ve senkronizasyon</h2>
+  <p>selfdeneme'yi Android telefonda <b>Google Play'deki selfdeneme uygulamasıyla</b> kullanabilirsiniz. Uygulama sitenin aynısıdır: bütün özellikler telefonda da çalışır, site güncellenince uygulama da kendiliğinden güncellenir. Uygulama yüklü değilse telefonda Chrome ile selfdeneme.com'u açıp menüden <b>Ana ekrana ekle</b> demeniz de yeterlidir.</p>
+  <h3>Fotoğrafla soru ekleme</h3>
+  <p><a href="#foto">Fotoğrafla Ekle</a> sayfasında <b>Fotoğraf çek</b>e basın, soruyu çekin. Program sayfanın kenarlarını kendisi bulur; dört köşeyi sorunun etrafına sürükleyin. Eğik çekilmiş sayfa düzeltilir, gölge silinir ve arka plan beyazlatılır. Ders, konu, zorluk ve cevabı seçip kaydedin. Bir sayfada birden çok soru varsa <b>Kaydet, bu fotoğraftan başka soru seç</b> ile aynı fotoğraftan devam edin. Galerideki ya da WhatsApp'tan gelen bir fotoğrafı <b>Paylaş › selfdeneme</b> ile de doğrudan gönderebilirsiniz.</p>
+  <h3>Bilgisayar ve telefon arasında senkronizasyon</h3>
+  <ol><li>Bilgisayarda <a href="#ayarlar">Ayarlar › Cihazlar arası senkronizasyon › Senkronu başlat</a> deyin ve bir senkron şifresi belirleyin.</li>
+  <li>Telefonda aynı bölümde <b>Var olan hesaba bağlan</b>a basın, bilgisayardaki karekodu okutun (ya da 16 haneli kodu yazın) ve şifreyi girin.</li>
+  <li>Bundan sonra bir cihazda eklediğiniz soru, öğrenci, sınav ve ayar birkaç saniye içinde diğerine geçer. İnternet yokken çalışabilirsiniz; bağlantı gelince eşitlenir.</li></ol>
+  <p>Veriler sunucuya gitmeden önce cihazınızda, senkron şifrenizle <b>şifrelenir</b> (AES-256). Sunucu sorularınızı, öğrenci adlarını ve sonuçları okuyamaz. Bu yüzden şifreyi unutursanız buluttaki kopya açılamaz ve sıfırlanamaz; cihazlarınızdaki veriler ise yerinde kalır. İki cihazda aynı kayıt aynı anda değiştirilirse son değişiklik geçerli olur.</p>
 
   <h2 id="g-lisans">Lisans ve ücretler</h2>
   <p>selfdeneme'yi ilk açtığınız günden itibaren <b>90 gün</b> her şey ücretsiz ve sınırsızdır. Deneme bitince <b>30 öğrenciye kadar</b> ücretsiz kullanmaya devam edersiniz; bütün özellikler açık kalır. Daha fazla öğrenciniz varsa <a href="#lisans">Lisans</a> sayfasından yıllık plan alırsınız: 50, 100, 200, 500 ya da 1000 öğrenci.</p>

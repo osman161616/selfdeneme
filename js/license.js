@@ -76,6 +76,18 @@ export async function adoptTrialStart(ts) {
   return true;
 }
 
+/** Başka cihazdan senkronla gelen lisans kaydı: en erken deneme başlangıcı ve en kapsamlı anahtar kalır */
+export async function mergeRemoteLicense(v) {
+  if (!v) return;
+  let ch = false;
+  if (v.ilk > Date.UTC(2024, 0, 1) && v.ilk < lic.ilk) { lic.ilk = v.ilk; ch = true; }
+  if (v.token && v.token !== lic.token) {
+    try { const d = await parseToken(v.token); if (!lic.data || d.s > lic.data.s || (d.s === lic.data.s && d.p > lic.data.p)) { lic.data = d; lic.token = v.token; ch = true; } } catch { /* */ }
+  }
+  if (ch || v.ilk !== lic.ilk || (v.token || '') !== (lic.token || '')) await persist();
+  if (ch) window.dispatchEvent(new Event('sd:data'));
+}
+
 export async function removeLicense() { lic.data = null; lic.token = ''; await persist(); window.dispatchEvent(new Event('sd:data')); }
 
 const fmt = iso => new Date(iso).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });

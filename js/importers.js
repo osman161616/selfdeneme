@@ -3,6 +3,7 @@ import { state, saveQuestions, saveStudents, saveExam, saveDoc, saveSettings, un
 import { uid, normNo, trDateToISO, makeCanvas, canvasToBlob, readText, LETTERS, todayISO } from './util.js';
 import { puanlamaSnapshot } from './scoring.js';
 import { lic, adoptTrialStart } from './license.js';
+import { compactImage } from './pngenc.js';
 
 const IMG_RE = /\.(png|jpe?g|webp|gif|bmp)$/i;
 
@@ -12,14 +13,16 @@ export async function normalizeImage(blob, maxW = 2000) {
   try { bmp = await createImageBitmap(blob); }
   catch { throw new Error('Görsel okunamadı'); }
   let { width: w, height: h } = bmp;
-  if (w > maxW || !/^image\/(png|jpeg)$/.test(blob.type)) {
+  // PNG'ler (ve desteklenmeyen biçimler) yeniden kodlanır: siyah-beyaz sorular gri PNG olarak çok daha az yer kaplar
+  if (w > maxW || !/^image\/jpeg$/.test(blob.type)) {
     const s = Math.min(1, maxW / w);
     const c = makeCanvas(w * s, h * s);
     const ctx = c.getContext('2d');
     ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
     ctx.drawImage(bmp, 0, 0, c.width, c.height);
-    blob = await canvasToBlob(c, 'image/png');
-    w = c.width; h = c.height; c.width = 1;
+    const nb = await compactImage(c);
+    if (s < 1 || !/^image\/png$/.test(blob.type) || nb.size < blob.size) { blob = nb; w = c.width; h = c.height; }
+    c.width = 1;
   }
   if (bmp.close) bmp.close();
   return { blob, w, h };

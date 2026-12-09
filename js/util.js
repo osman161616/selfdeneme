@@ -215,10 +215,11 @@ export async function downloadFile(filename, data, mime = 'application/octet-str
   return true;
 }
 
-export function pickFiles({ accept = '', multiple = false, directory = false } = {}) {
+export function pickFiles({ accept = '', multiple = false, directory = false, capture = '' } = {}) {
   return new Promise(resolve => {
     const inp = document.createElement('input');
     inp.type = 'file'; inp.accept = accept; inp.multiple = multiple;
+    if (capture) inp.setAttribute('capture', capture); // telefonda kamerayı doğrudan açar
     if (directory) { inp.webkitdirectory = true; inp.setAttribute('webkitdirectory', ''); }
     inp.style.display = 'none';
     document.body.appendChild(inp);

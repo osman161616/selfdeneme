@@ -1,4 +1,4 @@
-import { state, saveSettings, wipeAll, storageEstimate, hasSample, removeSample, dersList, DEFAULT_SETTINGS, derslerFor } from '../db.js';
+import { state, saveSettings, saveQuestions, wipeAll, storageEstimate, hasSample, removeSample, dersList, DEFAULT_SETTINGS, derslerFor } from '../db.js';
 import { say, olcumAcik, setOlcumAcik } from '../olcum.js';
 import { PUAN_TURLERI, ALANLAR, katsayi, PT_SIRA } from '../sinavlar.js';
 import { esc, $, $$, pickFiles, makeCanvas, downloadFile, stamp, fmtNum } from '../util.js';
@@ -7,6 +7,35 @@ import { exportBackup, importBackup } from '../importers.js';
 import { refresh } from '../app.js';
 import { API_DEFAULT } from '../config.js';
 import { testServer } from '../online.js';
+import { renderSync, leaveSync } from './syncui.js';
+import { status as syncStatus } from '../sync.js';
+
+export function leave() { leaveSync(); }
+
+function imgBytes() { let n = 0; for (const q of state.questions.values()) if (q.img) n += q.img.size || 0; return n; }
+
+/** Kayıtlı soru görsellerini gri PNG'ye çevir (yalnızca daha küçük çıkanlar değişir; boyut ve görüntü aynı) */
+async function compactAll(onProgress) {
+  const { compactImage } = await import('../pngenc.js');
+  const list = [...state.questions.values()].filter(q => q.img && q.img.type === 'image/png' && !q.sikistirildi);
+  let before = 0, after = 0, batch = [];
+  for (let i = 0; i < list.length; i++) {
+    const q = list[i];
+    onProgress((i + 1) / list.length, `${i + 1} / ${list.length}`);
+    try {
+      const bm = await createImageBitmap(q.img);
+      const c = makeCanvas(bm.width, bm.height); c.getContext('2d').drawImage(bm, 0, 0); if (bm.close) bm.close();
+      const nb = await compactImage(c, { photo: q.kaynak === 'Telefon fotoğrafı' });
+      c.width = 1;
+      before += q.img.size;
+      if (nb.size < q.img.size * 0.9) { after += nb.size; batch.push({ ...q, img: nb, sikistirildi: 1 }); }
+      else { after += q.img.size; batch.push({ ...q, sikistirildi: 1 }); }
+    } catch { /* bozuk görsel: dokunma */ }
+    if (batch.length >= 25) await saveQuestions(batch.splice(0));
+  }
+  await saveQuestions(batch);
+  return { n: list.length, before, after };
+}
 
 export async function render(host) {
   const s = state.settings;
@@ -16,6 +45,7 @@ export async function render(host) {
   const extra = all.filter(d => !dersler.includes(d));
   host.innerHTML = `
   <div class="page-head"><div><h1>Ayarlar ve Yedek</h1><p>Değişiklikler anında kaydedilir. Puanlama ayarları yeni değerlendirilecek sınavlara uygulanır; eski sınavları kendi sayfasından yeniden hesaplayabilirsiniz.</p></div></div>
+  <section class="card" id="s-sync" style="margin-bottom:16px"></section>
   <div class="grid g2">
     <section class="card"><h3>Kurum</h3><div class="stack">
       <label class="fld"><span>Kurum adı</span><input id="s-kurum" value="${esc(s.kurum)}" placeholder="ör. Bilgi Koleji"></label>
@@ -73,7 +103,7 @@ export async function render(host) {
     <div class="row gap" style="margin-top:10px"><button class="btn sm" id="s-apit">Bağlantıyı sına</button><span class="small" id="s-apir"></span></div>
   </section>
   <section class="card" style="margin-top:16px"><h3>Veriler ve yedek</h3>
-    <p class="muted" style="margin-top:0">Tüm sorularınız, öğrencileriniz ve sınavlarınız yalnızca bu tarayıcıda saklanır; online yayınladığınız sınavlar dışında sunucuya gönderilmez. Tarayıcı verilerini temizlerseniz ya da başka bilgisayara geçerseniz yedek dosyanızla geri yükleyebilirsiniz.</p>
+    <p class="muted" style="margin-top:0">Tüm sorularınız, öğrencileriniz ve sınavlarınız bu cihazda saklanır; online yayınladığınız sınavlar ve (açtıysanız) şifreli senkronizasyon dışında sunucuya gönderilmez. Tarayıcı verilerini temizlerseniz ya da başka bilgisayara geçerseniz yedek dosyanızla geri yükleyebilirsiniz.</p>
     <div class="grid g4" style="margin:12px 0">
       <div class="stat"><div class="v">${fmtNum(state.questions.size, 0)}</div><div class="l">soru</div></div>
       <div class="stat"><div class="v">${fmtNum(state.students.size, 0)}</div><div class="l">öğrenci</div></div>
@@ -84,6 +114,8 @@ export async function render(host) {
     <div class="row gap" style="margin-top:10px"><button class="btn primary" id="s-bak">Yedek al (.zip)</button><button class="btn" id="s-res">Yedekten geri yükle</button>
       ${hasSample() ? '<button class="btn" id="s-sx">Örnek verileri sil</button>' : '<button class="btn" id="s-sl">Örnek veri yükle</button>'}
       <button class="btn danger" id="s-wipe">Tüm verileri sil</button></div>
+    <div class="note small" style="margin-top:14px">Soru görselleri: <b>${fmtNum(imgBytes() / 1048576, 1)} MB</b>. Yeni eklenen siyah-beyaz sorular sıkıştırılmış gri tonlu olarak kaydedilir; görüntü aynı kalır, yer 3–5 kat azalır. Eskiden eklenen soruları da küçültebilirsiniz.
+      <div style="margin-top:8px"><button class="btn sm" id="s-compact">Soru görsellerini küçült</button></div></div>
   </section>
   <section class="card" style="margin-top:16px"><h3>Kullanım istatistiği</h3>
     <p class="small muted" style="margin-top:0">Programı geliştirmemize yardım etmek için günde bir kez anonim sayılar gönderilir: bu tarayıcıya özgü rastgele bir numara ve o gün kaç deneme, ödev, optik okuma gibi işlem yapıldığı; ayrıca kullanım türü (deneme, ücretsiz, lisanslı) ve öğrenci sayısının aralığı (ör. 31-50). Öğrenci adı, soru, sınav sonucu ya da kurum bilgisi gönderilmez.</p>
@@ -92,6 +124,7 @@ export async function render(host) {
 
   $('#s-olcum', host).addEventListener('change', e => { setOlcumAcik(e.target.checked); toast(e.target.checked ? 'Kullanım istatistiği açıldı.' : 'Kullanım istatistiği kapatıldı; bekleyen sayılar silindi.'); });
   const save = guard(async (patch, msg = 'Kaydedildi') => { await saveSettings(patch); toast(msg); });
+  renderSync($('#s-sync', host));
   const num = (id, key, min, max) => $(id, host).addEventListener('change', e => { let v = Number(e.target.value); if (Number.isNaN(v)) v = DEFAULT_SETTINGS[key]; v = Math.max(min, Math.min(max, v)); e.target.value = v; save({ [key]: v }); });
   $('#s-kurum', host).addEventListener('change', e => save({ kurum: e.target.value.trim() }));
   $('#s-api', host).addEventListener('change', e => { const v = e.target.value.trim().replace(/\/+$/, ''); if (v && !/^https?:\/\//i.test(v)) { toast('Adres https:// ile başlamalı.', 'err'); return; } save({ onlineApi: v }); });
@@ -136,6 +169,13 @@ export async function render(host) {
     await saveSettings({ logo: c.toDataURL('image/png') }); toast('Logo kaydedildi.'); render(host);
   }));
   const lx = $('#s-logo-x', host); if (lx) lx.addEventListener('click', guard(async () => { await saveSettings({ logo: null }); render(host); }));
+  $('#s-compact', host).addEventListener('click', guard(async () => {
+    const pg = progress('Soru görselleri küçültülüyor');
+    let r; try { r = await compactAll((f, t) => pg.set(f, t)); } finally { pg.close(); }
+    if (!r.n) { toast('Küçültülecek görsel kalmadı.'); return; }
+    await alertDlg(`${r.n} görsel işlendi: ${fmtNum(r.before / 1048576, 1)} MB → ${fmtNum(r.after / 1048576, 1)} MB.`);
+    render(host);
+  }));
   $('#s-bak', host).addEventListener('click', guard(async () => {
     const pg = progress('Yedek hazırlanıyor');
     let blob; try { blob = await exportBackup(f => pg.set(f)); } finally { pg.close(); }
@@ -160,7 +200,7 @@ export async function render(host) {
   }));
   const sx = $('#s-sx', host); if (sx) sx.addEventListener('click', guard(async () => { if (!await confirmDlg('Örnek veriler silinecek.', { ok: 'Sil', danger: true })) return; await removeSample(); toast('Örnek veriler silindi.'); render(host); }));
   $('#s-wipe', host).addEventListener('click', guard(async () => {
-    if (!await confirmDlg('Bu tarayıcıdaki TÜM sorular, öğrenciler, sınavlar ve ayarlar silinecek. Yedeğiniz yoksa geri getirilemez.', { ok: 'Her şeyi sil', danger: true, title: 'Tüm verileri sil' })) return;
+    if (!await confirmDlg('Bu tarayıcıdaki TÜM sorular, öğrenciler, sınavlar ve ayarlar silinecek. Yedeğiniz yoksa geri getirilemez.' + (syncStatus().aktif ? ' Senkron açık olduğu için bu veriler bağlı diğer cihazlardan da silinir.' : ''), { ok: 'Her şeyi sil', danger: true, title: 'Tüm verileri sil' })) return;
     const t = await modal({ title: 'Son onay', content: '<p>Onaylamak için <b>SİL</b> yazın.</p><input id="w-c" autocomplete="off">', buttons: [{ label: 'Vazgeç', value: null }, { label: 'Sil', value: m => $('#w-c', m).value.trim(), cls: 'danger' }] });
     if (!t || t.toLocaleUpperCase('tr-TR') !== 'SİL') { if (t !== null) await alertDlg('Onay metni eşleşmedi; hiçbir şey silinmedi.'); return; }
     await wipeAll(); toast('Tüm veriler silindi.'); refresh();

@@ -47,7 +47,7 @@ export async function render(host) {
     <div class="hero-video"><video src="media/tanitim.mp4" poster="media/tanitim.jpg" autoplay muted loop playsinline preload="metadata" aria-label="selfdeneme tanıtım videosu: kitaptan soru kesme, deneme, sonuç analizi ve kişisel ödev"></video></div>
   </section>` : `
   <div class="page-head"><div><h1>Panel</h1><p>${esc(state.settings.kurum || 'Hoş geldiniz')} · ${fmtDate(new Date().toISOString().slice(0, 10))}</p></div>
-    <div class="row gap"><a class="btn" href="#hazirla">Ödev / deneme hazırla</a><a class="btn primary" href="#sinavlar">Optik oku</a></div></div>
+    <div class="row gap"><a class="btn" href="#foto">Fotoğrafla soru ekle</a><a class="btn" href="#hazirla">Ödev / deneme hazırla</a><a class="btn primary" href="#sinavlar">Optik oku</a></div></div>
   <div class="grid g4">
     <div class="stat brand"><div class="v">${fmtNum(nQ, 0)}</div><div class="l">soru bankada</div></div>
     <div class="stat"><div class="v">${fmtNum(nS, 0)}</div><div class="l">öğrenci</div></div>
